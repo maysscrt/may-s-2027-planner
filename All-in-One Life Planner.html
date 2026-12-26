@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All-in-One Life Planner</title>
+<meta name="claude:search" content="A personal life planner with productivity, vision, self-care and lifestyle pages: plans, habits, routines, projects, goals, bucket list, challenges, workouts, meals, diary, money, library, learning, travel and people. Warm minimalist cream design with a dark brown sidebar. Entries are editable and save in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html{color-scheme:light}body{margin:0;background:#FAF8F5;color:#2f2927}
+#boot{padding:48px;font:16px Georgia,serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style type="text/tailwindcss">
+@theme{--color-cream:#FAF8F5;--color-espresso:#231F1E;--color-ink:#2f2927;--color-mute:#786e69;--color-line:#ebe4dd;--color-clay:#9c5f49;--color-blush:#f3dcd5;--color-sage:#dce6d8;--color-sky:#d9e5ee;--color-butter:#f6e9c6;--color-lilac:#e6ddef;--font-display:Fraunces,Georgia,serif;--font-sans:"DM Sans",system-ui,sans-serif}
+@layer base{button,select{cursor:pointer}:focus-visible{outline:2px solid #9c5f49;outline-offset:2px}input,select,textarea{min-width:0}}
+@layer components{
+.card{@apply bg-white rounded-3xl border border-line p-5 min-w-0;}
+.field{@apply bg-cream border border-line rounded-xl px-3 py-2 text-sm;}
+.bare{@apply bg-transparent rounded-md px-1 w-full border border-transparent hover:border-line focus:bg-white;}
+.btn{@apply inline-flex items-center justify-center gap-1.5 rounded-full bg-espresso text-cream text-sm px-4 py-2;}
+.ghost{@apply inline-flex items-center justify-center gap-1.5 rounded-full border border-line bg-white text-sm px-3 py-1.5;}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.0.0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+</head>
+<body>
+<div id="root"><div id="boot">Opening your planner…</div></div>
+<script type="text/babel" data-presets="react">
+const {useState,useEffect,useRef,createContext,useContext}=React;
+
+/* ---------- helpers ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const fmt=(s,o={weekday:"short",month:"short",day:"numeric"})=>parse(s).toLocaleDateString("en-US",o);
+const today=()=>iso(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const monday=s=>add(s,-((parse(s).getDay()+6)%7));
+const MONTHS="January February March April May June July August September October November December".split(" ");
+const DAYS="Mon Tue Wed Thu Fri Sat Sun".split(" ");
+const TAGS={Work:"bg-sky",Personal:"bg-blush",Health:"bg-sage",Study:"bg-lilac",Errand:"bg-butter"};
+const AREAS=["Health","Career","Money","Family","Friends","Growth","Fun","Home"];
+
+/* ---------- sample data ---------- */
+const HCOL=["bg-blush","bg-sage","bg-sky","bg-butter","bg-lilac"];
+const BCATS=["Travel","Adventure","Learn","Experience"];
+const ROUT=[["morning","Every morning","Sunrise"],["evening","Every evening","Moon"],["week","Every week","CalendarDays"],["month","Every month","CalendarRange"]];
+function seed(){
+  const t=today(),ym=t.slice(0,7),y=t.slice(0,4),dom=parse(t).getDate();
+  const ev=(off,time,end,title,tag,done=false)=>({id:uid(),date:off===null?"":add(t,off),time,end,title,tag,done});
+  const hist=(rate,offset)=>{const log={};for(let i=1;i<365;i++){if(Math.abs(Math.sin(i*12.9898+offset*78.233)*43758.5453)%1*10<rate)log[add(t,-i)]=1}return log};
+  const steps=(...a)=>a.map(([text,done])=>({id:uid(),text,done:!!done}));
+  const day=d=>ym+"-"+pad(Math.min(d,dom));
+  return{
+    name:"princess",intention:"Slow mornings, steady progress.",currency:"RM",sample:true,
+    board:["Soft mornings","Move gently","Dream trips","Cosy corners","Bloom"],
+    items:[ev(0,"","","Plan the week ahead","Personal"),ev(0,"","","Reply to two important emails","Work",true),ev(0,"07:30","08:15","Morning walk","Health"),ev(0,"17:00","18:00","Grocery run","Errand"),ev(1,"10:00","11:30","Deep work block","Work"),ev(2,"14:00","15:00","Study session","Study"),ev(3,"19:00","21:00","Dinner with friends","Personal"),ev(-2,"","","Return library books","Errand"),ev(null,"","","Book dentist appointment","Health"),ev(null,"","","Sort old photos","Personal")],
+    priorities:{},weekNotes:{},monthNotes:{},
+    habits:[["h1","Workout","Dumbbell",5],["h2","Read 20 pages","BookOpen",7],["h3","Drink 2L of water","GlassWater",8],["h4","Skincare","Sparkles",8],["h5","10k steps","Footprints",4],["h6","No-spend day","PiggyBank",3]].map(([id,name,icon,r],i)=>({id,name,icon,log:hist(r,i)})),
+    routines:[["morning","Make the bed"],["morning","Drink a glass of water"],["morning","Skincare and sunscreen"],["evening","Tidy for 10 minutes"],["evening","Phone away by 10.30"],["week","Change bedsheets"],["week","Meal prep"],["month","Review budget"],["month","Deep clean"]].map(([freq,text],i)=>({id:"ro"+i,freq,text,log:freq==="morning"||freq==="evening"?hist(7,i+9):{}})),
+    projects:[{id:"p1",title:"Redesign my bedroom",target:add(t,75),status:"Doing",category:"Home",tags:"decor, budget",milestones:steps(["Save inspiration",1],["Set a budget",1],["Paint the walls"],["New bedding"])},{id:"p2",title:"Run my first 5K",target:add(t,120),status:"Doing",category:"Health",tags:"running",milestones:steps(["Buy running shoes",1],["Run 2 km"],["Run 5 km"])},{id:"p3",title:"Start a side project",target:add(t,180),status:"Idea",category:"Work",tags:"creative",milestones:steps(["Write down three ideas"],["Pick one"])}],
+    notes:[{id:"n1",title:"Gift ideas",body:"Candle, a good notebook, flowers.",date:t},{id:"n2",title:"Things to try",body:"New café near the park.",date:t}],
+    reset:["Make my bed","Open the windows","Wash the dishes","Plan outfits","Charge devices"].map((text,i)=>({id:"r"+i,group:"Home",text,done:i<2})),
+    dump:[{id:"d1",text:"Ask about the class timetable",done:false},{id:"d2",text:"That birthday present…",done:false}],
+    reflections:{},visionTags:{[y+"-0"]:[{id:"v1",kind:"Milestone",text:"Set up routines",done:false},{id:"v2",kind:"Money",text:"Save RM 300",done:false}],[y+"-5"]:[{id:"v3",kind:"Task",text:"Mid-year review",done:false}]},
+    goals:[{id:"g1",title:"Sell 50 handmade pieces",category:"Business",note:"One order at a time.",current:28,target:50,unit:"sales",monthly:[1,2,2,3,3,2,3,2,4,3,2,1],steps:steps(["Photograph new items",1],["Post twice this week"],["Restock packaging"])},{id:"g2",title:"Read 12 books",category:"Growth",note:"Pages before scrolling.",current:8,target:12,unit:"books",monthly:[1,0,1,1,0,1,1,0,1,1,1,0],steps:steps(["Choose the next book"])},{id:"g3",title:"Save for a trip",category:"Money",note:"Future me says thanks.",current:1800,target:5000,unit:"RM",monthly:[150,150,150,150,150,150,150,150,150,150,150,150],steps:steps(["Set up auto transfer"])}],
+    wins:[{id:"wn1",text:"Sold my 25th piece",date:add(t,-20)},{id:"wn2",text:"Ran 2 km without stopping",date:add(t,-9)}],
+    bucket:[{id:"b1",title:"See the northern lights",category:"Travel",status:"Planned",rating:0,notes:""},{id:"b2",title:"Solo trip to Lisbon",category:"Adventure",status:"Dreaming",rating:0,notes:""},{id:"b3",title:"Pottery class",category:"Learn",status:"Completed",rating:5,notes:"Made a wobbly bowl."},{id:"b4",title:"Sunrise picnic",category:"Experience",status:"Dreaming",rating:0,notes:""}],
+    challenges:[{id:"c1",name:"21-day gentle reset",days:21,start:add(t,-9),tasks:[{id:"a",text:"Walk"},{id:"b",text:"Water"},{id:"c",text:"Journal"}],log:Object.fromEntries([1,2,3,4,5,6,7,8,9].flatMap(i=>(i%4?["a","b","c"]:["a"]).map(k=>[add(t,-i)+"|"+k,1])))}],
+    plan:[{id:"pl1",day:0,name:"Lower body",type:"Strength"},{id:"pl2",day:1,name:"Easy run",type:"Cardio"},{id:"pl3",day:3,name:"Slow flow",type:"Yoga"},{id:"pl4",day:4,name:"Upper body",type:"Strength"}],
+    sessions:[{id:"s1",name:"Lower body",type:"Strength",mins:45},{id:"s2",name:"Easy run",type:"Cardio",mins:30},{id:"s3",name:"Slow flow",type:"Yoga",mins:25}],
+    doneW:[[1,"Easy run","Cardio",30],[2,"Lower body","Strength",45],[4,"Slow flow","Yoga",25],[6,"Upper body","Strength",40]].map(([a,name,type,mins],i)=>({id:"dw"+i,date:add(t,-a),name,type,mins})),
+    records:{far:"3.2 km run",hold:"60 s plank"},
+    lifts:[[21,30],[14,32.5],[7,35],[0,37.5]].map(([a,w],i)=>({id:"w"+i,date:add(t,-a),exercise:"Squat",sets:3,reps:10,weight:w})),
+    meals:{"0-Breakfast":"Overnight oats","0-Lunch":"Chicken rice bowl","0-Dinner":"Vegetable soup","1-Breakfast":"Eggs on toast","2-Dinner":"Salmon and greens"},
+    recipes:[{id:"c1r",title:"Overnight oats",minutes:5,ingredients:"Oats, milk, yoghurt, chia, banana",steps:"Mix, chill overnight, top with fruit."},{id:"c2r",title:"Garlic butter salmon",minutes:25,ingredients:"Salmon, garlic, butter, lemon, broccoli",steps:"Pan-sear salmon, add garlic butter, steam broccoli."}],
+    wellbeing:{},diary:{},wheel:[7,6,5,8,6,7,4,6],
+    tx:[["Income",3500,"Salary","Monthly pay",1],["Expense",900,"Housing","Rent",1],["Expense",86.5,"Food","Groceries",3],["Expense",42,"Transport","Petrol",5],["Expense",59.9,"Fun","Cinema night",9],["Expense",35,"Food","Cafe",12]].map(([type,amount,category,note,d],i)=>({id:"t"+i,type,amount,category,note,date:day(d)})),
+    bills:[{id:"bl1",name:"Phone plan",amount:58,day:8,paid:{}},{id:"bl2",name:"Internet",amount:99,day:15,paid:{}},{id:"bl3",name:"Streaming",amount:35,day:28,paid:{}}],
+    library:[{id:"l1",type:"Book",title:"Atomic Habits",by:"James Clear",genre:"Non-fiction",country:"USA",status:"In Progress",rating:4,notes:"",color:"#9c5f49",total:288,current:194,log:{[add(t,-1)]:18,[add(t,-2)]:22,[add(t,-3)]:12,[add(t,-5)]:15}},{id:"l2",type:"Book",title:"Little Women",by:"Louisa May Alcott",genre:"Fiction",country:"USA",status:"Completed",rating:5,notes:"",color:"#5f7a5a",total:449,current:449,log:{},finished:add(t,-40)},{id:"l3",type:"Book",title:"Pride and Prejudice",by:"Jane Austen",genre:"Romance",country:"UK",status:"Wishlist",rating:0,notes:"",color:"#73608c",total:432,current:0,log:{}},{id:"l4",type:"Movie",title:"Spirited Away",by:"Hayao Miyazaki",genre:"Animation",country:"Japan",status:"Completed",rating:5,notes:"",color:"#52708a",total:1,current:1,log:{},finished:add(t,-15)},{id:"l5",type:"Show",title:"Our Planet",by:"Netflix",genre:"Documentary",country:"UK",status:"In Progress",rating:4,notes:"",color:"#a8763a",total:8,current:3,log:{[add(t,-1)]:1}},{id:"l6",type:"Song",title:"Clair de Lune",by:"Claude Debussy",genre:"Classical",country:"France",status:"Completed",rating:5,notes:"For slow evenings.",color:"#7d6451",mood:"calm, study",lyrics:"",spotifyTrackId:"",albumArtUrl:"",previewUrl:""}],
+    quotes:[{id:"q1",itemId:"l1",text:"My note: start with two minutes.",date:add(t,-2)}],
+    bookGoal:12,config:{spotifyClientId:""},
+    skills:[["k1","Canva design","Palette","One poster a week"],["k2","Languages","Languages","15 minutes of vocabulary"],["k3","Video editing","Clapperboard","Cut one short reel"],["k4","Copywriting","PenLine","Rewrite one headline"]].map(([id,name,icon,focus],i)=>({id,name,icon,focus,log:hist(4,i+20)})),
+    courses:[{id:"co1",title:"Design basics",total:12,done:7},{id:"co2",title:"Spanish for beginners",total:20,done:5},{id:"co3",title:"Personal finance 101",total:8,done:8}],
+    places:[{id:"pc1",name:"Kyoto, Japan",status:"Want to go",budget:6000,saved:1500,diary:""},{id:"pc2",name:"Penang",status:"Visited",budget:800,saved:800,diary:"Street food and murals. Go back for more laksa."}],
+    people:[{id:"pp1",name:"Mum (sample)",relation:"Family",birthday:add(t,18),anniversary:"",likes:"Orchids, green tea",dislikes:"Very sweet cakes",notes:""},{id:"pp2",name:"Alex (sample)",relation:"Friend",birthday:add(t,45),anniversary:"",likes:"Board games",dislikes:"Surprises",notes:""}]
+  };
+}
+function emptied(d){const s=seed(),out={};for(const k in s){const v=s[k];out[k]=Array.isArray(v)?[]:v&&typeof v==="object"?{}:typeof v==="number"?v:""}
+  return{...out,name:d.name,currency:d.currency,sample:false,board:["","","","",""],wheel:AREAS.map(()=>5),bookGoal:12,config:{spotifyClientId:""},records:{far:"",hold:""}}}
+/* accept only our shape; also upgrades saves from the first version */
+function check(d){
+  if(!d||typeof d!=="object"||!Array.isArray(d.items)||!Array.isArray(d.habits))throw new Error("bad");
+  const base=d.sample?seed():emptied({name:"",currency:"RM"}),out={};
+  for(const k in base){const b=base[k],v=d[k];out[k]=Array.isArray(b)?(Array.isArray(v)&&v.every(x=>x!=null)?v:b):typeof b===typeof v&&v!==null?v:b}
+  out.habits=out.habits.map(h=>({...h,log:h.log||{}}));
+  out.projects=out.projects.map(p=>({category:"Personal",tags:"",...p,milestones:p.milestones||[]}));
+  out.bills=out.bills.map(b=>({...b,paid:b.paid||{}}));
+  out.bucket=out.bucket.map(b=>({category:"Experience",...b}));
+  out.library=out.library.map(x=>({genre:"",country:"",color:"#9c5f49",total:x.type==="Book"?300:1,current:0,log:{},mood:"",lyrics:"",spotifyTrackId:"",albumArtUrl:"",previewUrl:"",...x,type:x.type==="Film"?"Movie":x.type==="Podcast"?"Show":x.type||"Book",status:x.status==="Reading"?"In Progress":String(x.status).startsWith("Want")?"Wishlist":x.status}));
+  out.goals=out.goals.map(g=>({...g,steps:g.steps||[],monthly:g.monthly||Array(12).fill(0)}));
+  out.routines=out.routines.map(r=>({...r,log:r.log||{}}));
+  out.challenges=out.challenges.map(c=>({...c,tasks:c.tasks||[],log:c.log||{}}));
+  out.skills=out.skills.map(s=>({...s,log:s.log||{}}));
+  return out;
+}
+/* ---------- storage ---------- */
+const KEY="lifeplanner.v1",PKEY="lifeplanner.photos.v1";
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const Ctx=createContext();
+const useApp=()=>useContext(Ctx);
+
+/* ---------- small parts ---------- */
+function Icon({name,size=18,className="",fill="none"}){
+  const node=lucide.icons[name]||lucide.icons.Circle;
+  const kids=Array.isArray(node[0])?node:node[2];
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={"shrink-0 "+className} aria-hidden="true">{kids.map(([Tag,a],i)=><Tag key={i} {...a}/>)}</svg>;
+}
+function Text({value,onChange,className="",area,label,...p}){
+  const T=area?"textarea":"input";
+  return <T className={"bare "+className} value={value??""} aria-label={label||p.placeholder||"Edit"} rows={area?3:undefined} onChange={e=>onChange(e.target.value)} {...p}/>;
+}
+function Check({on,onChange,label}){
+  return <button type="button" role="checkbox" aria-checked={!!on} aria-label={label} onClick={()=>onChange(!on)} className={"size-6 shrink-0 rounded-lg border flex items-center justify-center "+(on?"bg-clay border-clay text-white":"bg-white border-stone-300")}>{on&&<Icon name="Check" size={14}/>}</button>;
+}
+function Del({onClick,label="Delete"}){
+  const[sure,setSure]=useState(false);
+  useEffect(()=>{if(sure){const t=setTimeout(()=>setSure(false),3000);return()=>clearTimeout(t)}},[sure]);
+  return <button type="button" aria-label={label} onClick={()=>sure?onClick():setSure(true)} className={"shrink-0 rounded-full px-2 py-1 text-xs "+(sure?"bg-rose-100 text-rose-800":"text-mute hover:bg-cream")}>{sure?"Delete?":<Icon name="Trash2" size={14}/>}</button>;
+}
+function Add({placeholder,onAdd,children}){
+  const[v,setV]=useState("");
+  return <form className="flex flex-wrap gap-2 mt-3" onSubmit={e=>{e.preventDefault();if(v.trim()){onAdd(v.trim());setV("")}}}>
+    <input className="field flex-1 basis-32" value={v} onChange={e=>setV(e.target.value)} placeholder={placeholder} aria-label={placeholder}/>{children}
+    <button className="btn" aria-label={"Add: "+placeholder}><Icon name="Plus" size={16}/>Add</button></form>;
+}
+const Title=({children,sub,right})=><div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h2 className="font-display text-xl">{children}</h2>{sub&&<p className="text-sm text-mute">{sub}</p>}</div>{right}</div>;
+const Page=({title,sub,children,right})=><div className="space-y-5"><header className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-display text-3xl md:text-4xl">{title}</h1><p className="text-mute">{sub}</p></div>{right}</header>{children}</div>;
+const Seg=({options,value,onChange})=><div className="flex flex-wrap gap-1.5">{options.map(o=><button key={o} aria-pressed={value===o} onClick={()=>onChange(o)} className={value===o?"btn !py-1.5":"ghost"}>{o}</button>)}</div>;
+const Bar=({pct,color="bg-clay"})=><div className="h-2 rounded-full bg-stone-100 overflow-hidden"><div className={"h-full rounded-full "+color} style={{width:Math.min(100,pct||0)+"%"}}/></div>;
+const Empty=({children})=><p className="text-sm text-mute py-3">{children}</p>;
+function Stars({value,onChange}){return <div className="flex">{[1,2,3,4,5].map(n=><button key={n} aria-label={n+" stars"} onClick={()=>onChange(n===value?0:n)} className={n<=value?"text-amber-500":"text-stone-300"}><Icon name="Star" size={17} fill={n<=value?"currentColor":"none"}/></button>)}</div>}
+
+/* ---------- illustrated covers, replaceable with own photos ---------- */
+const PAL=[["#f3dcd5","#d99f8a","#9c5f49"],["#dce6d8","#a3b99a","#5f7a5a"],["#d9e5ee","#9db7cc","#52708a"],["#f6e9c6","#e3bd6a","#a8763a"],["#e6ddef","#b7a3cc","#73608c"],["#eee6dc","#cbb59d","#7d6451"]];
+function Art({n}){
+  const[a,b,c]=PAL[n%PAL.length];
+  const scenes=[
+    <><circle cx="140" cy="55" r="26" fill="#fffaf3"/><path d="M0 140Q55 80 120 130T200 105V200H0Z" fill={b}/><path d="M0 170Q80 120 200 165V200H0Z" fill={c}/></>,
+    <><path d="M45 200V95a55 55 0 0 1 110 0V200Z" fill={b}/><path d="M70 200V105a30 30 0 0 1 60 0V200Z" fill={c}/><circle cx="165" cy="40" r="14" fill="#fffaf3"/></>,
+    <><rect y="145" width="200" height="55" fill={b}/><path d="M80 90h40l-6 16c22 12 20 48 0 58H86c-20-10-22-46 0-58Z" fill={c}/><path d="M100 90C98 60 120 45 135 35M100 75Q80 62 70 45" stroke={c} strokeWidth="3" fill="none"/><g fill="#fffaf3"><circle cx="135" cy="35" r="10"/><circle cx="70" cy="45" r="8"/><circle cx="113" cy="55" r="6"/></g></>,
+    <><circle cx="100" cy="80" r="40" fill="#fffaf3"/><g fill="none" strokeWidth="14"><path d="M-10 130q30-25 60 0t60 0 60 0 60 0" stroke={b}/><path d="M-10 165q30-25 60 0t60 0 60 0 60 0" stroke={c}/></g></>,
+    <><g fill={b}>{[0,72,144,216,288].map(r=><ellipse key={r} cx="100" cy="68" rx="20" ry="36" transform={`rotate(${r} 100 100)`}/>)}</g><circle cx="100" cy="100" r="18" fill={c}/></>
+  ];
+  return <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" className="w-full h-full" aria-hidden="true"><rect width="200" height="200" fill={a}/>{scenes[n%scenes.length]}</svg>;
+}
+const hash=s=>[...String(s)].reduce((a,ch)=>a+ch.charCodeAt(0),0);
+function Cover({id,n,className=""}){
+  const{photos,setPhoto}=useApp();const ref=useRef();
+  const pick=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const img=new Image(),url=URL.createObjectURL(f);
+    img.onload=()=>{const k=Math.min(1,700/Math.max(img.width,img.height)),cv=document.createElement("canvas");cv.width=img.width*k;cv.height=img.height*k;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height);setPhoto(id,cv.toDataURL("image/jpeg",.75));URL.revokeObjectURL(url)};img.src=url};
+  return <div className={"relative overflow-hidden "+className}>
+    {photos[id]?<img src={photos[id]} alt="" className="w-full h-full object-cover"/>:<Art n={n??hash(id)}/>}
+    <div className="absolute top-2 right-2 flex gap-1">
+      <button onClick={()=>ref.current.click()} className="rounded-full bg-white/85 p-1.5" aria-label="Use my own photo"><Icon name="Camera" size={14}/></button>
+      {photos[id]&&<button onClick={()=>setPhoto(id,null)} className="rounded-full bg-white/85 p-1.5" aria-label="Remove photo"><Icon name="X" size={14}/></button>}
+    </div>
+    <input ref={ref} type="file" accept="image/*" hidden onChange={pick}/>
+  </div>;
+}
+
+/* ---------- planner items ---------- */
+const sortItems=(a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||""));
+function TagSelect({value,onChange}){return <select aria-label="Category" value={value} onChange={e=>onChange(e.target.value)} className={"text-xs rounded-full px-2 py-1 border-0 "+(TAGS[value]||"")}>{Object.keys(TAGS).map(t=><option key={t}>{t}</option>)}</select>}
+function ItemRow({it,compact}){
+  const{up,drop}=useApp();const set=(k,v)=>up(d=>{d.items.find(x=>x.id===it.id)[k]=v});
+  const title=<Text value={it.title} onChange={v=>set("title",v)} label="Title" className={"text-sm "+(it.done?"line-through text-mute":"")}/>;
+  if(compact)return <div className={"rounded-2xl p-2 "+(TAGS[it.tag]||"bg-cream")}>
+    <div className="flex items-center justify-between text-xs"><span>{it.time?it.time+(it.end?"–"+it.end:""):"Any time"}</span><Del onClick={()=>drop("items",it.id)}/></div>
+    <div className="flex gap-1.5 items-start"><Check on={it.done} onChange={v=>set("done",v)} label={"Done: "+it.title}/>{title}</div>
+    <div className="text-[11px] mt-1 text-mute">{it.tag}</div></div>;
+  return <div className="py-2 border-t border-line">
+    <div className="flex items-center gap-2"><Check on={it.done} onChange={v=>set("done",v)} label={"Done: "+it.title}/>{title}<Del onClick={()=>drop("items",it.id)}/></div>
+    <div className="flex flex-wrap items-center gap-2 pl-8 mt-1"><input type="time" aria-label="Start time" className="field !py-1" value={it.time||""} onChange={e=>set("time",e.target.value)}/><input type="time" aria-label="End time" className="field !py-1" value={it.end||""} onChange={e=>set("end",e.target.value)}/><TagSelect value={it.tag} onChange={v=>set("tag",v)}/></div></div>;
+}
+function AddItem({date,placeholder="Add a task or event"}){
+  const{up}=useApp();const[time,setTime]=useState("");const[tag,setTag]=useState("Personal");
+  return <Add placeholder={placeholder} onAdd={title=>{up(d=>{d.items.push({id:uid(),date,time,end:"",title,tag,done:false})});setTime("")}}>
+    <input type="time" aria-label="Time" className="field" value={time} onChange={e=>setTime(e.target.value)}/><TagSelect value={tag} onChange={setTag}/></Add>;
+}
+
+/* ---------- streaks ---------- */
+function streak(log){let d=today(),n=0;if(!log[d])d=add(d,-1);while(log[d]){n++;d=add(d,-1)}return n}
+function best(log){let m=0,n=0,p=null;Object.keys(log).filter(k=>log[k]).sort().forEach(k=>{n=p&&add(p,1)===k?n+1:1;p=k;m=Math.max(m,n)});return m}
+const toggle=(up,id,date)=>up(d=>{const h=d.habits.find(x=>x.id===id);if(h.log[date])delete h.log[date];else h.log[date]=1});
+
+/* ---------- Home ---------- */
+function Home({go}){
+  const{data,up}=useApp();const t=today(),h=new Date().getHours();
+  const focus=data.items.filter(i=>i.date===t).sort(sortItems);
+  const next=data.items.filter(i=>i.date>=t&&i.time&&!i.done).sort(sortItems).slice(0,5);
+  const done=data.habits.filter(x=>x.log[t]).length;
+  const spans=["col-span-2 row-span-2","","","",""];
+  return <div className="space-y-5">
+    <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[120px] md:auto-rows-[140px] gap-3">
+      {[0,1,2,3,4].map(i=><figure key={i} className={"relative rounded-3xl overflow-hidden m-0 "+spans[i]}>
+        <Cover id={"board"+i} n={i} className="h-full"/>
+        <figcaption className="absolute bottom-2 left-2 right-2"><input aria-label="Moodboard caption" value={data.board[i]||""} placeholder="Caption" onChange={e=>up(d=>{d.board[i]=e.target.value})} className="bg-white/85 rounded-full px-3 py-1 text-xs w-36 max-w-full"/></figcaption></figure>)}
+    </div>
+    <header>
+      <p className="text-sm text-mute">{fmt(t,{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</p>
+      <h1 className="font-display text-3xl md:text-4xl flex flex-wrap items-baseline gap-x-2">{h<12?"Good morning,":h<18?"Good afternoon,":"Good evening,"}
+        <input aria-label="Your name" className="bare !w-56 text-clay" value={data.name} onChange={e=>up(d=>{d.name=e.target.value})}/></h1>
+      <Text value={data.intention} onChange={v=>up(d=>{d.intention=v})} placeholder="Write an intention for today…" className="italic text-mute"/>
+    </header>
+    <div className="grid lg:grid-cols-3 gap-5 items-start">
+      <section className="card"><Title sub={`${focus.filter(i=>i.done).length} of ${focus.length} done`}>Today's Focus</Title>
+        {focus.length?focus.map(i=><div key={i.id} className="flex items-center gap-2 py-2 border-t border-line"><Check on={i.done} label={"Done: "+i.title} onChange={v=>up(d=>{d.items.find(x=>x.id===i.id).done=v})}/><Text value={i.title} label="Task" onChange={v=>up(d=>{d.items.find(x=>x.id===i.id).title=v})} className={"text-sm "+(i.done?"line-through text-mute":"")}/><Del onClick={()=>up(d=>{d.items=d.items.filter(x=>x.id!==i.id)})}/></div>):<Empty>A clear day. Add one thing that matters.</Empty>}
+        <AddItem date={t} placeholder="New focus task"/></section>
+      <section className="card"><Title right={<button className="ghost" onClick={()=>go("plan")}>Plan</button>}>Upcoming</Title>
+        {next.length?next.map(i=><div key={i.id} className="flex gap-3 items-center py-2 border-t border-line"><span className={"rounded-2xl px-2 py-1 text-xs w-20 text-center shrink-0 "+TAGS[i.tag]}>{i.date===t?"Today":fmt(i.date,{month:"short",day:"numeric"})}<br/>{i.time}</span><span className="text-sm break-words min-w-0">{i.title}</span></div>):<Empty>Nothing scheduled ahead.</Empty>}</section>
+      <section className="card"><Title sub={`${done} of ${data.habits.length} today`} right={<button className="ghost" onClick={()=>go("habits")}>All habits</button>}>Habits</Title>
+        <Bar pct={data.habits.length?done/data.habits.length*100:0}/>
+        {data.habits.map(x=><div key={x.id} className="flex items-center gap-2 py-2 mt-1"><Check on={x.log[t]} label={x.name} onChange={()=>toggle(up,x.id,t)}/><span className="text-sm flex-1">{x.name}</span><span className="text-xs text-mute flex items-center gap-1"><Icon name="Flame" size={14}/>{streak(x.log)}</span></div>)}</section>
+    </div>
+  </div>;
+}
+
+function Wheel({values}){
+  const C=150,R=100,pt=(a,r)=>[C+r*Math.cos(a),C+r*Math.sin(a)],step=Math.PI*2/AREAS.length;
+  const fills=["#d99f8a","#e3bd6a","#a3b99a","#9db7cc","#b7a3cc","#cbb59d","#dfa9b4","#9fbfb6"];
+  return <svg viewBox="0 0 300 300" className="w-full max-w-sm mx-auto" role="img" aria-label={"Life balance: "+AREAS.map((a,i)=>a+" "+values[i]).join(", ")}>
+    {[.2,.4,.6,.8,1].map(k=><circle key={k} cx={C} cy={C} r={R*k} fill="none" stroke="#e5ddd5"/>)}
+    {AREAS.map((a,i)=>{const s=i*step-Math.PI/2,e=s+step,r=R*(values[i]||0)/10,[x1,y1]=pt(s,r),[x2,y2]=pt(e,r),[lx,ly]=pt(s+step/2,R+24);return <g key={a}>{r>0&&<path d={`M${C} ${C}L${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}Z`} fill={fills[i]} stroke="#fff" strokeWidth="2"><title>{a}: {values[i]}/10</title></path>}<text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" fontSize="11" fill="#2f2927">{a}</text></g>})}
+  </svg>;
+}
+function BarChart({rows,unit}){
+  const max=Math.max(1,...rows.map(r=>r.value));
+  if(!rows.length)return <Empty>Log a set to see your chart.</Empty>;
+  return <div className="flex items-end gap-[2px] h-48 border-b border-stone-300">{rows.map(r=><div key={r.label} title={`${r.label}: ${r.value} ${unit}`} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center"><span className="text-xs">{r.value}</span><div className="w-full max-w-10 bg-clay rounded-t" style={{height:r.value/max*78+"%"}}/><span className="text-[10px] text-mute truncate max-w-full">{r.label}</span></div>)}</div>;
+}
+/* ---------- shared pieces ---------- */
+function useEdit(key){const{up,drop}=useApp();return{
+  set:(id,k,v)=>up(d=>{const x=d[key].find(z=>z.id===id);if(x)x[k]=v}),
+  mod:(id,fn)=>up(d=>{const x=d[key].find(z=>z.id===id);if(x)fn(x)}),
+  push:o=>up(d=>{d[key].push({id:uid(),...o})}),
+  del:id=>drop(key,id)}}
+function Modal({title,onClose,children}){
+  useEffect(()=>{const f=e=>e.key==="Escape"&&onClose();addEventListener("keydown",f);return()=>removeEventListener("keydown",f)},[onClose]);
+  return <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-3" onClick={onClose}><div role="dialog" aria-label={title} className="card w-full max-w-lg max-h-[85vh] overflow-y-auto text-ink" onClick={e=>e.stopPropagation()}><Title right={<button className="ghost" onClick={onClose}>Close</button>}>{title}</Title>{children}</div></div>;
+}
+const Pills=({options,value,onChange})=><div className="flex flex-wrap gap-1.5">{options.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return <button key={v} aria-pressed={value===v} onClick={()=>onChange(v)} className={value===v?"btn !py-1.5":"ghost"}>{l}</button>})}</div>;
+const Sel=({value,onChange,options,label,className="field !py-1"})=><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)} className={className}>{options.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return <option key={v} value={v}>{l}</option>})}</select>;
+const Num=({value,onChange,label,className="field w-24"})=><input type="number" min="0" step="any" aria-label={label} className={className} value={value??""} onChange={e=>onChange(e.target.value===""?"":+e.target.value)}/>;
+const Dots=({done,total})=>{const n=Math.min(total,60),f=total?Math.round(done/total*n):0;return <div><div className="flex flex-wrap gap-1 my-1" aria-hidden="true">{Array.from({length:n},(_,i)=><i key={i} className={"size-2.5 rounded-full "+(i<f?"bg-clay":"bg-stone-200")}/>)}</div><p className="text-xs text-mute">{done} of {total} done</p></div>};
+const Dot=({on,onClick,label})=><button role="checkbox" aria-checked={!!on} aria-label={label} onClick={onClick} className={"size-5 rounded-full border "+(on?"bg-clay border-clay":"bg-white border-stone-300")}/>;
+const Line=({on,onCheck,text,onText,onDel,label="Item"})=><div className="flex items-center gap-2 py-1">{onCheck&&<Check on={on} onChange={onCheck} label={"Done: "+text}/>}<Text value={text} onChange={onText} label={label} className={"text-sm "+(on?"line-through text-mute":"")}/>{onDel&&<Del onClick={onDel}/>}</div>;
+const monthDays=ym=>{const[y,m]=ym.split("-").map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>ym+"-"+pad(i+1))};
+const shiftMonth=(ym,n)=>{const[y,m]=ym.split("-").map(Number);return iso(new Date(y,m-1+n,1)).slice(0,7)};
+const MonthNav=({ym,onChange})=><div className="flex items-center gap-2"><button className="ghost" aria-label="Previous month" onClick={()=>onChange(shiftMonth(ym,-1))}><Icon name="ChevronLeft" size={16}/></button><b className="whitespace-nowrap">{MONTHS[+ym.slice(5)-1]} {ym.slice(0,4)}</b><button className="ghost" aria-label="Next month" onClick={()=>onChange(shiftMonth(ym,1))}><Icon name="ChevronRight" size={16}/></button></div>;
+function MonthGrid({ym,render,min=640}){const days=monthDays(ym),off=(parse(days[0]).getDay()+6)%7;
+  return <div className="overflow-x-auto"><div className="grid grid-cols-7 gap-1" style={{minWidth:min}}>{DAYS.map(d=><div key={d} className="text-center text-xs text-mute">{d}</div>)}{Array.from({length:off},(_,i)=><div key={"x"+i}/>)}{days.map(render)}</div></div>}
+const weekOf=s=>{const m=monday(s);return Array.from({length:7},(_,i)=>add(m,i))};
+/* ---------- PRODUCTIVITY: Plan ---------- */
+function Plan(){
+  const{data,up,drop}=useApp();const t=today();
+  const[mode,setMode]=useState("Week");const[cur,setCur]=useState(t);const[open,setOpen]=useState(null);
+  const week=weekOf(cur),wk=week[0],ym=cur.slice(0,7);
+  const on=d=>data.items.filter(i=>i.date===d).sort(sortItems);
+  const inbox=data.items.filter(i=>!i.date);
+  const step=n=>setCur(mode==="Month"?shiftMonth(ym,n)+"-01":add(cur,mode==="Week"?7*n:n));
+  const pr=data.priorities[wk]||[{},{},{}];
+  const setPr=(i,k,v)=>up(d=>{const a=d.priorities[wk]||[{},{},{}];a[i]={...a[i],[k]:v};d.priorities[wk]=a});
+  const addAt=(date,time)=>title=>up(d=>{d.items.push({id:uid(),date,time,end:"",title,tag:"Personal",done:false})});
+  const hours=Array.from({length:19},(_,i)=>pad(i+5));
+  const row=it=><Line key={it.id} on={it.done} text={(it.title)} onCheck={v=>up(d=>{d.items.find(x=>x.id===it.id).done=v})} onText={v=>up(d=>{d.items.find(x=>x.id===it.id).title=v})} onDel={()=>drop("items",it.id)}/>;
+  const due=data.routines.filter(r=>r.freq==="morning"||r.freq==="evening");
+  return <Page title="Plan" sub="Your week and month in one place." right={<Seg options={["Day","Hours","Week","Month"]} value={mode} onChange={setMode}/>}>
+    <div className="flex flex-wrap items-center gap-2"><button className="ghost" aria-label="Previous" onClick={()=>step(-1)}><Icon name="ChevronLeft" size={16}/></button><button className="ghost" onClick={()=>setCur(t)}>Today</button><button className="ghost" aria-label="Next" onClick={()=>step(1)}><Icon name="ChevronRight" size={16}/></button><input type="date" aria-label="Date" className="field" value={cur} onChange={e=>e.target.value&&setCur(e.target.value)}/></div>
+    <div className="grid md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr] gap-4 items-start">
+      <section className="card md:col-span-2 xl:col-span-1">
+        {mode==="Day"&&<><Title>{fmt(cur,{weekday:"long",month:"long",day:"numeric"})}</Title>{on(cur).map(it=><ItemRow key={it.id} it={it}/>)}<AddItem date={cur}/></>}
+        {mode==="Hours"&&<><Title sub="Type in any hour to schedule it">{fmt(cur)}</Title>{hours.map(h=><div key={h} className="flex gap-2 border-t border-line py-1"><span className="text-xs text-mute w-11 pt-2">{h}:00</span><div className="flex-1 min-w-0">{on(cur).filter(i=>i.time&&i.time.slice(0,2)===h).map(row)}<HourInput onAdd={addAt(cur,h+":00")} label={"Add at "+h+":00"}/></div></div>)}<p className="text-xs text-mute mt-2">Untimed and out-of-range items show in Day view.</p></>}
+        {mode==="Week"&&<><Title>This week's plan</Title>{week.map(d=><div key={d} className={"border-t border-line py-2 "+(d===t?"bg-blush/30 rounded-xl px-2":"")}><div className="flex justify-between items-center"><b className="text-sm">{fmt(d)}</b><button className="ghost !p-1" aria-label={"Add on "+fmt(d)} onClick={()=>setOpen(d)}><Icon name="Plus" size={14}/></button></div>{on(d).map(i=><button key={i.id} onClick={()=>setOpen(d)} className={"block w-full text-left text-xs rounded-lg px-2 py-1 mt-1 "+(TAGS[i.tag]||"")+(i.done?" line-through":"")}>{i.time&&i.time+" · "}{i.title}</button>)}</div>)}
+          <Text area value={data.weekNotes[wk]} onChange={v=>up(d=>{d.weekNotes[wk]=v})} placeholder="Weekly intentions…" className="text-sm mt-2"/></>}
+        {mode==="Month"&&<><Title>{MONTHS[+ym.slice(5)-1]}</Title><MonthGrid ym={ym} min={0} render={d=><button key={d} onClick={()=>setOpen(d)} aria-label={`${fmt(d)}, ${on(d).length} items`} className={"min-h-14 rounded-xl border p-1 flex flex-col items-start gap-1 "+(d===t?"border-clay bg-blush/40":"border-line")}><span className="text-xs font-bold">{+d.slice(8)}</span><span className="flex flex-wrap gap-0.5">{on(d).slice(0,6).map(i=><i key={i.id} className="size-1.5 rounded-full bg-clay"/>)}</span></button>}/>
+          <Text area value={data.monthNotes[ym]} onChange={v=>up(d=>{d.monthNotes[ym]=v})} placeholder="Monthly plan…" className="text-sm mt-2"/></>}
+      </section>
+      <div className="space-y-4 min-w-0">
+        <section className="card"><Title sub={"Week of "+fmt(wk)}>Top priorities</Title>{[0,1,2].map(i=><div key={i} className="flex items-center gap-2 py-1"><Check on={pr[i]?.done} label={"Priority "+(i+1)} onChange={v=>setPr(i,"done",v)}/><Text value={pr[i]?.text} onChange={v=>setPr(i,"text",v)} placeholder={"Priority "+(i+1)} className={pr[i]?.done?"line-through text-mute":""}/></div>)}</section>
+        <section className="card"><Title sub={"For "+fmt(cur)}>Tasks</Title>{on(cur).map(row)}{!on(cur).length&&<Empty>No tasks on this day.</Empty>}<Add placeholder="New task" onAdd={addAt(cur,"")}/></section>
+        <section className="card"><Title sub="Catch it now, schedule it later">Inbox</Title>{inbox.map(it=><div key={it.id} className="flex items-center gap-1">{<div className="flex-1 min-w-0">{row(it)}</div>}<button className="ghost !px-2 !py-1 text-xs" onClick={()=>up(d=>{d.items.find(x=>x.id===it.id).date=cur})}>Schedule</button></div>)}{!inbox.length&&<Empty>Inbox is clear.</Empty>}<Add placeholder="Add to inbox" onAdd={addAt("","")}/></section>
+      </div>
+      <div className="space-y-4 min-w-0">
+        <section className="card"><Title>Habits</Title>{data.habits.map(h=><div key={h.id} className="flex items-center gap-2 py-1"><Check on={h.log[cur]} label={h.name} onChange={()=>toggle(up,h.id,cur)}/><span className="text-sm">{h.name}</span></div>)}{!data.habits.length&&<Empty>Add habits on the Habits page.</Empty>}</section>
+        <section className="card"><Title>Routines</Title>{due.map(r=><div key={r.id} className="flex items-center gap-2 py-1"><Check on={r.log[cur]} label={r.text} onChange={v=>up(d=>{d.routines.find(x=>x.id===r.id).log[cur]=v?1:0})}/><span className="text-sm">{r.text}</span></div>)}{!due.length&&<Empty>Add routines on the Routines page.</Empty>}</section>
+        <section className="card !bg-butter/50"><Title>Notes</Title><Text area rows="5" value={data.weekNotes["n"+wk]} onChange={v=>up(d=>{d.weekNotes["n"+wk]=v})} placeholder="Notes for this week…" className="text-sm"/></section>
+      </div>
+    </div>
+    {open&&<Modal title={fmt(open,{weekday:"long",month:"long",day:"numeric"})} onClose={()=>setOpen(null)}>{on(open).map(it=><ItemRow key={it.id} it={it}/>)}<AddItem date={open}/></Modal>}
+  </Page>;
+}
+function HourInput({onAdd,label}){const[v,setV]=useState("");return <form onSubmit={e=>{e.preventDefault();if(v.trim()){onAdd(v.trim());setV("")}}}><input className="bare text-sm" aria-label={label} placeholder="+" value={v} onChange={e=>setV(e.target.value)}/></form>}
+
+/* ---------- Habits ---------- */
+function Habits(){
+  const{data,up}=useApp();const t=today(),E=useEdit("habits");const[ym,setYm]=useState(t.slice(0,7));
+  const days=monthDays(ym),past=days.filter(d=>d<=t).length;
+  return <Page title="Habits" sub="Your month at a glance." right={<MonthNav ym={ym} onChange={setYm}/>}>
+    <section className="card"><Title>Monthly habit tracker</Title><div className="overflow-x-auto"><table className="border-separate border-spacing-0.5 text-xs"><thead><tr><th className="sticky left-0 bg-white text-left min-w-32">Habit</th>{days.map(d=><th key={d} className={"font-normal w-6 "+(d===t?"text-clay font-bold":"text-mute")}>{DAYS[(parse(d).getDay()+6)%7][0]}<br/>{+d.slice(8)}</th>)}</tr></thead>
+      <tbody>{data.habits.map(h=><tr key={h.id}><th className="sticky left-0 bg-white text-left font-medium max-w-36 truncate">{h.name}</th>{days.map(d=><td key={d}><button role="checkbox" aria-checked={!!h.log[d]} aria-label={h.name+" "+fmt(d)} disabled={d>t} onClick={()=>toggle(up,h.id,d)} className={"size-6 rounded-md disabled:opacity-30 "+(h.log[d]?"bg-clay":"bg-stone-100")}/></td>)}</tr>)}</tbody></table></div>
+      <Add placeholder="New habit" onAdd={name=>E.push({name,icon:"Leaf",log:{}})}/></section>
+    <section className="card"><Title sub={past?`Days done out of ${past} so far`:"This month hasn't started"}>How it's going</Title>{data.habits.map(h=>{const n=days.filter(d=>h.log[d]).length,p=past?Math.round(n/past*100):0;return <div key={h.id} className="py-2 border-t border-line">
+      <div className="flex items-center gap-2"><Icon name={h.icon}/><Text value={h.name} label="Habit name" onChange={v=>E.set(h.id,"name",v)}/><span className="text-sm whitespace-nowrap">{n} of {past} · {p}%</span><Del onClick={()=>E.del(h.id)}/></div><Bar pct={p}/><p className="text-xs text-mute mt-1">{streak(h.log)} day streak · best {best(h.log)}</p></div>})}</section>
+  </Page>;
+}
+
+/* ---------- Routines ---------- */
+function Routines(){
+  const{data}=useApp();const E=useEdit("routines");const t=today();
+  const key=f=>f==="week"?monday(t):f==="month"?t.slice(0,7):t;
+  const daily=data.routines.filter(r=>r.freq==="morning"||r.freq==="evening");
+  const flip=(r,d)=>E.mod(r.id,x=>{x.log[d]=x.log[d]?0:1});
+  const last=Array.from({length:14},(_,i)=>add(t,i-13));
+  const chart=weekOf(t).map((d,i)=>({label:DAYS[i],value:daily.length?Math.round(daily.filter(r=>r.log[d]).length/daily.length*100):0}));
+  return <Page title="Routines" sub="Morning, evening, week and month.">
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">{ROUT.map(([f,label,icon],i)=>{const list=data.routines.filter(r=>r.freq===f);return <section key={f} className="card"><div className={"rounded-2xl p-3 mb-2 flex items-center gap-2 "+HCOL[i]}><Icon name={icon}/><h2 className="font-display">{label}</h2></div>
+      {list.map(r=><Line key={r.id} on={r.log[key(f)]} text={r.text} onCheck={()=>flip(r,key(f))} onText={v=>E.set(r.id,"text",v)} onDel={()=>E.del(r.id)}/>)}<Add placeholder="Add step" onAdd={text=>E.push({freq:f,text,log:{}})}/></section>})}</div>
+    <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <div className="space-y-4 min-w-0"><section className="card"><Title sub={fmt(t)}>Daily summary</Title>{ROUT.map(([f,label])=>{const l=data.routines.filter(r=>r.freq===f),n=l.filter(r=>r.log[key(f)]).length;return <div key={f} className="mb-2"><div className="flex justify-between text-sm"><span>{label.replace("Every ","This ").replace("This morning","Morning").replace("This evening","Evening")}</span><span>{n}/{l.length}</span></div><Bar pct={l.length?n/l.length*100:0}/></div>})}</section>
+        <section className="card"><Title sub="% of morning and evening steps done each day">Weekly consistency</Title><BarChart rows={chart} unit="%"/></section></div>
+      <section className="card"><Title sub="Last 14 days">Streak grid</Title><div className="overflow-x-auto"><table className="text-xs"><tbody>{daily.map(r=><tr key={r.id}><th className="text-left font-medium pr-2 max-w-32 truncate">{r.text}</th>{last.map(d=><td key={d} className="p-px"><button aria-label={r.text+" "+fmt(d)} aria-pressed={!!r.log[d]} title={fmt(d)} onClick={()=>flip(r,d)} className={"size-4 rounded "+(r.log[d]?"bg-clay":"bg-stone-100")}/></td>)}<td className="pl-2 whitespace-nowrap">🔥 {streak(r.log)}</td></tr>)}</tbody></table></div>{!daily.length&&<Empty>Add a morning or evening step first.</Empty>}</section>
+    </div>
+  </Page>;
+}
+
+/* ---------- Projects ---------- */
+const PST=[["Idea","Not started"],["Doing","In progress"],["Done","Complete"]];
+const PCOL={Idea:"bg-butter",Doing:"bg-sky",Done:"bg-sage"};
+function Projects(){
+  const{data}=useApp();const E=useEdit("projects");const[f,setF]=useState("All");
+  return <Page title="Projects" sub="A gallery of what you're building."><Pills options={[["All","All"],...PST]} value={f} onChange={setF}/>
+    <section className="card"><Add placeholder="New project" onAdd={title=>{E.push({title,target:add(today(),90),status:"Idea",category:"Personal",tags:"",milestones:[]});setF("All")}}/></section>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">{data.projects.filter(p=>f==="All"||p.status===f).map(p=>{const pct=p.milestones.length?Math.round(p.milestones.filter(m=>m.done).length/p.milestones.length*100):p.status==="Done"?100:0;return <article key={p.id} className="card !p-0 overflow-hidden"><Cover id={p.id} className="h-36"/><div className="p-4 space-y-2">
+      <div className="flex gap-1"><Text value={p.title} label="Project title" className="font-display text-lg" onChange={v=>E.set(p.id,"title",v)}/><Del onClick={()=>E.del(p.id)}/></div>
+      <Sel label="Status" value={p.status} onChange={v=>E.set(p.id,"status",v)} options={PST} className={"text-xs rounded-full px-3 py-1 "+PCOL[p.status]}/>
+      <label className="block text-xs text-mute">Category<Text value={p.category} onChange={v=>E.set(p.id,"category",v)} className="text-sm text-ink"/></label>
+      <label className="block text-xs text-mute">Tags (comma separated)<Text value={p.tags} onChange={v=>E.set(p.id,"tags",v)} className="text-sm text-ink"/></label>
+      <div className="flex flex-wrap gap-1">{p.tags.split(",").map(s=>s.trim()).filter(Boolean).map(s=><span key={s} className="text-[11px] rounded-full bg-lilac px-2">{s}</span>)}</div>
+      <input type="date" aria-label="Target date" className="field !py-1 w-full" value={p.target} onChange={e=>E.set(p.id,"target",e.target.value)}/>
+      <div className="flex justify-between text-xs text-mute"><span>Progress</span><span>{pct}%</span></div><Bar pct={pct}/>
+      {p.milestones.map(m=><Line key={m.id} on={m.done} text={m.text} onCheck={v=>E.mod(p.id,x=>{x.milestones.find(z=>z.id===m.id).done=v})} onText={v=>E.mod(p.id,x=>{x.milestones.find(z=>z.id===m.id).text=v})} onDel={()=>E.mod(p.id,x=>{x.milestones=x.milestones.filter(z=>z.id!==m.id)})}/>)}
+      <Add placeholder="Milestone" onAdd={text=>E.mod(p.id,x=>{x.milestones.push({id:uid(),text,done:false})})}/></div></article>})}</div>
+  </Page>;
+}
+
+/* ---------- Notes ---------- */
+function Notes(){
+  const{data}=useApp();const E=useEdit("notes");const[q,setQ]=useState("");
+  return <Page title="Notes" sub="Everything worth keeping." right={<button className="btn" onClick={()=>{setQ("");E.push({title:"",body:"",date:today()})}}><Icon name="Plus" size={16}/>New note</button>}>
+    <input className="field w-full" placeholder="Search notes" aria-label="Search notes" value={q} onChange={e=>setQ(e.target.value)}/>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{[...data.notes].reverse().filter(n=>(n.title+n.body).toLowerCase().includes(q.toLowerCase())).map((n,i)=><article key={n.id} className={"rounded-3xl p-4 "+HCOL[i%5]}><div className="flex gap-1"><Text value={n.title} placeholder="Title" onChange={v=>E.set(n.id,"title",v)} className="font-display text-lg"/><Del onClick={()=>E.del(n.id)}/></div><Text area rows="6" value={n.body} placeholder="Write…" onChange={v=>E.set(n.id,"body",v)} className="text-sm"/><p className="text-xs text-mute">{fmt(n.date)}</p></article>)}</div>
+  </Page>;
+}
+
+/* ---------- Reset ---------- */
+function Reset(){
+  const{data,up,drop}=useApp();const t=today(),last=add(monday(t),-7),week=weekOf(last);
+  const R=useEdit("reset"),D=useEdit("dump");const[when,setWhen]=useState(add(t,1));
+  const inbox=data.items.filter(i=>!i.date),over=data.items.filter(i=>i.date&&i.date<t&&!i.done);
+  const lw=data.items.filter(i=>week.includes(i.date));
+  const steps=data.goals.flatMap(g=>g.steps);
+  const sched=(id,d)=>up(n=>{const x=n.items.find(z=>z.id===id);x.date=d});
+  const card="card h-full";
+  return <Page title="Reset" sub="Clear the decks, then begin again.">
+    <h2 className="font-display text-2xl">Your Reset</h2>
+    <div className="grid lg:grid-cols-3 gap-4">
+      <section className={card}><Title sub={`${data.reset.filter(r=>r.done).length} of ${data.reset.length} done`} right={<button className="ghost" onClick={()=>up(d=>{d.reset.forEach(r=>r.done=false)})}>Untick all</button>}>Day checklist</Title>{data.reset.map(r=><Line key={r.id} on={r.done} text={r.text} onCheck={v=>R.set(r.id,"done",v)} onText={v=>R.set(r.id,"text",v)} onDel={()=>R.del(r.id)}/>)}<Add placeholder="Add step" onAdd={text=>R.push({group:"Home",text,done:false})}/></section>
+      <section className={card}><Title sub="Brain dump. No order needed.">Empty your head</Title>{data.dump.map(r=><div key={r.id} className="flex items-center"><div className="flex-1 min-w-0"><Line on={r.done} text={r.text} onCheck={v=>D.set(r.id,"done",v)} onText={v=>D.set(r.id,"text",v)} onDel={()=>D.del(r.id)}/></div><button className="ghost !p-1" aria-label={"Send to inbox: "+r.text} title="Send to inbox" onClick={()=>up(d=>{d.items.push({id:uid(),date:"",time:"",end:"",title:r.text,tag:"Personal",done:false});d.dump=d.dump.filter(x=>x.id!==r.id)})}><Icon name="Inbox" size={14}/></button></div>)}<Add placeholder="What's on your mind?" onAdd={text=>D.push({text,done:false})}/></section>
+      <section className={card}><Title sub="Let's go puts it on today">Clear your inbox</Title><label className="text-xs text-mute">"Make it a task" date <input type="date" className="field !py-1" value={when} onChange={e=>setWhen(e.target.value)}/></label>{inbox.map(i=><div key={i.id} className="border-t border-line py-2 mt-2"><p className="text-sm break-words">{i.title}</p><div className="flex gap-2 mt-1"><button className="btn !py-1" onClick={()=>sched(i.id,t)}>Let's go</button><button className="ghost" disabled={!when} onClick={()=>sched(i.id,when)}>Make it a task</button><Del onClick={()=>drop("items",i.id)}/></div></div>)}{!inbox.length&&<Empty>Nothing to sort.</Empty>}</section>
+    </div>
+    <h2 className="font-display text-2xl">Last Week <span className="text-sm text-mute">{fmt(week[0])} – {fmt(week[6])}</span></h2>
+    <div className="grid lg:grid-cols-3 gap-4">
+      <section className={card}><Title>Tasks, Goals and Projects</Title><b className="text-sm">Last week's tasks</b><Dots done={lw.filter(i=>i.done).length} total={lw.length}/><b className="text-sm">Goal steps</b><Dots done={steps.filter(s=>s.done).length} total={steps.length}/><b className="text-sm">Projects</b><Dots done={data.projects.filter(p=>p.status==="Done").length} total={data.projects.length}/>
+        <h3 className="text-xs uppercase text-mute mt-3">Overdue ({over.length})</h3>{over.map(i=><div key={i.id} className="flex items-center gap-1 py-1"><span className="text-sm flex-1 min-w-0 break-words">{i.title}</span><button className="ghost !py-0.5 text-xs" onClick={()=>sched(i.id,t)}>Today</button><button className="ghost !py-0.5 text-xs" onClick={()=>sched(i.id,"")}>Inbox</button><Del onClick={()=>drop("items",i.id)}/></div>)}</section>
+      <section className={card}><Title>Habits</Title><table className="w-full text-xs"><thead><tr><th/>{DAYS.map(d=><th key={d} className="font-normal text-mute">{d[0]}</th>)}</tr></thead><tbody>{data.habits.map(h=><tr key={h.id}><th className="text-left font-medium py-1 max-w-24 truncate">{h.name}</th>{week.map(d=><td key={d} className="text-center"><Dot on={h.log[d]} label={h.name+" "+fmt(d)} onClick={()=>toggle(up,h.id,d)}/></td>)}</tr>)}</tbody></table></section>
+      <section className={card}><Title>Notes</Title><Text area rows="10" value={data.weekNotes["r"+last]} onChange={v=>up(d=>{d.weekNotes["r"+last]=v})} placeholder="What went well? What will you change?" className="text-sm"/></section>
+    </div>
+    <h2 className="font-display text-2xl border-t border-line pt-5">This Week</h2>
+    <section className="card"><Title sub="Set your three priorities">Fresh start</Title>{[0,1,2].map(i=>{const wk=monday(t),p=(data.priorities[wk]||[])[i]||{};return <Text key={i} value={p.text} placeholder={"Priority "+(i+1)} onChange={v=>up(d=>{const a=d.priorities[wk]||[{},{},{}];a[i]={...a[i],text:v};d.priorities[wk]=a})}/>})}</section>
+  </Page>;
+}
+/* ---------- VISION: Your year ---------- */
+const MCOL=["#f3dcd5","#eee6dc","#dce6d8","#e3eadb","#f6e9c6","#f8dfc4","#d9e5ee","#dbe9e6","#e6ddef","#f1dbe4","#eadbd0","#dfe1ec"];
+const KINDS={Milestone:"bg-lilac",Money:"bg-sage",Task:"bg-sky"};
+const SLATE=["#eceef2","#cdd4e0","#a3afc4","#7786a3","#4f5f7d"];
+function Year(){
+  const{data,up}=useApp();const[year,setYear]=useState(new Date().getFullYear());const[view,setView]=useState("Months");const[hid,setHid]=useState(null);
+  const habit=data.habits.find(h=>h.id===hid)||data.habits[0];
+  const tags=k=>data.visionTags[k]||[];
+  const month=(m,i)=>{const k=year+"-"+i,r=data.reflections[k]||{},set=(f,v)=>up(d=>{d.reflections[k]={...d.reflections[k],[f]:v}});return <article key={k} className="card !p-0 overflow-hidden"><div className="h-1.5" style={{background:MCOL[i]}}/><Cover id={"vision-"+k} n={i} className="h-28"/><div className="p-3 space-y-1">
+    <h3 className="font-display rounded-full px-2 w-max" style={{background:MCOL[i]}}>{m}</h3><Text value={r.word} onChange={v=>set("word",v)} placeholder="One word" label={m+" word"} className="font-bold text-sm"/>
+    {tags(k).map(g=><div key={g.id} className={"flex items-center gap-1 rounded-full px-2 text-xs "+KINDS[g.kind]}><button aria-label={"Toggle "+g.text} aria-pressed={g.done} onClick={()=>up(d=>{const x=d.visionTags[k].find(z=>z.id===g.id);x.done=!x.done})}><Icon name={g.done?"CircleCheck":"Circle"} size={13}/></button><span className={"flex-1 min-w-0 break-words py-1 "+(g.done?"line-through":"")}>{g.text}</span><button aria-label={"Remove "+g.text} onClick={()=>up(d=>{d.visionTags[k]=d.visionTags[k].filter(z=>z.id!==g.id)})}><Icon name="X" size={12}/></button></div>)}
+    <TagAdd onAdd={(kind,text)=>up(d=>{d.visionTags[k]=[...(d.visionTags[k]||[]),{id:uid(),kind,text,done:false}]})}/>
+    <Text area value={r.note} onChange={v=>set("note",v)} placeholder="Reflection…" label={m+" reflection"} className="text-xs"/></div></article>};
+  return <Page title="Your Year" sub="Vision board, plans and reflections." right={<div className="flex flex-wrap gap-3 items-center"><div className="flex items-center gap-2"><button className="ghost" aria-label="Previous year" onClick={()=>setYear(year-1)}><Icon name="ChevronLeft" size={16}/></button><b>{year}</b><button className="ghost" aria-label="Next year" onClick={()=>setYear(year+1)}><Icon name="ChevronRight" size={16}/></button></div><Seg options={["Months","Timeline"]} value={view} onChange={setView}/></div>}>
+    {view==="Months"?<div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 items-start">{MONTHS.map(month)}</div>
+    :<section className="card">{MONTHS.map((m,i)=>{const k=year+"-"+i;return <div key={m} className="flex gap-3 border-l-4 pl-3 py-2" style={{borderColor:MCOL[i]}}><b className="w-24 shrink-0 font-display">{m}</b><div className="flex flex-wrap gap-1 min-w-0">{data.reflections[k]?.word&&<b className="text-sm">{data.reflections[k].word}</b>}{tags(k).map(g=><span key={g.id} className={"rounded-full px-2 text-xs py-1 "+KINDS[g.kind]+(g.done?" line-through":"")}>{g.text}</span>)}{!tags(k).length&&<span className="text-sm text-mute">Nothing planned</span>}</div></div>})}</section>}
+    <section className="card"><Title right={<Pills options={data.habits.map(h=>[h.id,h.name])} value={habit?.id} onChange={setHid}/>}>HABITS</Title>
+      {habit?<div className="overflow-x-auto"><div className="min-w-max space-y-0.5">{MONTHS.map((m,i)=><div key={m} className="flex items-center gap-0.5"><span className="w-10 text-[11px] text-mute">{m.slice(0,3).toUpperCase()}</span>{monthDays(year+"-"+pad(i+1)).map(d=>{const lvl=habit.log[d]?Math.min(4,1+[1,2,3].filter(n=>habit.log[add(d,-n)]).length):0;return <button key={d} title={fmt(d)} aria-label={habit.name+" "+fmt(d)} aria-pressed={!!habit.log[d]} disabled={d>today()} onClick={()=>toggle(up,habit.id,d)} className="size-4 rounded-[4px] disabled:opacity-40" style={{background:SLATE[lvl]}}/>})}</div>)}</div></div>:<Empty>Add a habit first.</Empty>}
+      <p className="text-xs text-mute mt-2">Darker blue means a longer run of days.</p></section>
+  </Page>;
+}
+function TagAdd({onAdd}){const[k,setK]=useState("Milestone");const[v,setV]=useState("");return <form className="flex gap-1" onSubmit={e=>{e.preventDefault();if(v.trim()){onAdd(k,v.trim());setV("")}}}><Sel label="Kind" value={k} onChange={setK} options={[["Milestone","Goal"],"Money","Task"]} className="text-[11px] rounded-lg bg-cream w-16 shrink-0"/><input className="bare text-xs border-line" placeholder="Add + Enter" aria-label="Add pill" value={v} onChange={e=>setV(e.target.value)}/></form>}
+
+/* ---------- Goals ---------- */
+function Goals(){
+  const{data}=useApp();const E=useEdit("goals"),W=useEdit("wins");const[sel,setSel]=useState(null);
+  const g=data.goals.find(x=>x.id===sel)||data.goals[0];
+  const pct=x=>x.target>0?Math.min(100,Math.round((+x.current||0)/x.target*100)):0;
+  const addGoal=()=>{const id=uid();E.push({id,title:"New goal",category:"Personal",note:"",current:0,target:10,unit:"steps",monthly:Array(12).fill(0),steps:[]});setSel(id)};
+  const mi=new Date().getMonth();
+  return <Page title="Goals" sub="Pick one to spotlight." right={<button className="btn" onClick={addGoal}><Icon name="Plus" size={16}/>Add a goal</button>}>
+    <Pills options={data.goals.map(x=>[x.id,x.title])} value={g?.id} onChange={setSel}/>
+    <div className="grid lg:grid-cols-[2fr_1fr] gap-4 items-start">
+      {g?<section className="card !p-0 overflow-hidden"><Cover id={g.id} className="h-48"/><div className="p-5 space-y-3">
+        <div className="flex gap-1"><Text value={g.title} label="Goal title" onChange={v=>E.set(g.id,"title",v)} className="font-display text-2xl"/><Del onClick={()=>E.del(g.id)}/></div>
+        <p className="font-display text-4xl">{g.current||0} <span className="text-mute text-xl">of {g.target||0} {g.unit}</span></p>
+        <div className="flex flex-wrap items-center gap-2 text-sm">Now <Num label="Current amount" value={g.current} onChange={v=>E.set(g.id,"current",v)}/> Target <Num label="Target amount" value={g.target} onChange={v=>E.set(g.id,"target",v)}/><input aria-label="Unit" className="field w-24" value={g.unit} onChange={e=>E.set(g.id,"unit",e.target.value)}/></div>
+        <div className="relative"><Bar pct={pct(g)}/><div className="flex justify-between text-[11px] text-mute mt-1">{[0,25,50,75,100].map(n=><span key={n} className={pct(g)>=n?"text-clay font-bold":""}>{n}%</span>)}</div></div>
+        <div><h3 className="font-display">Next steps</h3>{g.steps.map(s=><Line key={s.id} on={s.done} text={s.text} onCheck={v=>E.mod(g.id,x=>{x.steps.find(z=>z.id===s.id).done=v})} onText={v=>E.mod(g.id,x=>{x.steps.find(z=>z.id===s.id).text=v})} onDel={()=>E.mod(g.id,x=>{x.steps=x.steps.filter(z=>z.id!==s.id)})}/>)}<Add placeholder="Next step" onAdd={text=>E.mod(g.id,x=>{x.steps.push({id:uid(),text,done:false})})}/></div>
+        <div><h3 className="font-display">Monthly progress</h3><BarChart rows={g.monthly.map((v,i)=>({label:MONTHS[i].slice(0,3),value:+v||0}))} unit={g.unit}/><label className="text-sm">{MONTHS[mi]}: <Num label="This month's progress" value={g.monthly[mi]} onChange={v=>E.mod(g.id,x=>{x.monthly[mi]=v})}/></label></div></div></section>:<Empty>Add your first goal.</Empty>}
+      <section className="card"><Title>Recent Wins</Title><Add placeholder="Celebrate a win" onAdd={text=>W.push({text,date:today()})}/>{[...data.wins].sort((a,b)=>b.date.localeCompare(a.date)).map(w=><div key={w.id} className="flex items-center gap-2 py-2 border-t border-line mt-1"><span className="rounded-full bg-butter p-2"><Icon name="Trophy" size={16}/></span><div className="flex-1 min-w-0"><Text value={w.text} label="Win" onChange={v=>W.set(w.id,"text",v)} className="text-sm"/><p className="text-xs text-mute px-1">{fmt(w.date)}</p></div><Del onClick={()=>W.del(w.id)}/></div>)}</section>
+    </div>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">{data.goals.map(x=>{const next=x.steps.find(s=>!s.done);return <article key={x.id} className="card !p-0 overflow-hidden"><Cover id={x.id} className="h-32"/><div className="p-4 space-y-2"><input aria-label="Category" value={x.category} onChange={e=>E.set(x.id,"category",e.target.value)} className="text-xs rounded-full bg-lilac px-3 py-1 w-28"/><button className="block font-display text-left" onClick={()=>{setSel(x.id);scrollTo(0,0)}}>{x.title}</button><Text value={x.note} placeholder="Motivational note" onChange={v=>E.set(x.id,"note",v)} className="text-sm italic text-mute"/><Bar pct={pct(x)}/><p className="text-xs text-mute">{pct(x)}%</p>
+      {next?<label className="flex gap-2 text-sm items-center"><Check on={false} label={"Next step: "+next.text} onChange={()=>E.mod(x.id,z=>{z.steps.find(s=>s.id===next.id).done=true})}/><span>Next: {next.text}</span></label>:<p className="text-sm text-mute">No next step yet.</p>}</div></article>})}</div>
+  </Page>;
+}
+
+/* ---------- Bucket list ---------- */
+function Bucket(){
+  const{data}=useApp();const E=useEdit("bucket");const[f,setF]=useState("All");
+  return <Page title="Bucket list" sub="Someday, on purpose." right={<button className="btn" onClick={()=>E.push({title:"New dream",category:f==="All"?"Experience":f,status:"Dreaming",rating:0,notes:""})}><Icon name="Plus" size={16}/>Add a dream</button>}>
+    <Pills options={["All",...BCATS]} value={f} onChange={setF}/>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">{data.bucket.filter(x=>f==="All"||x.category===f).map(x=>{const done=x.status==="Completed";return <article key={x.id} className="card !p-0 overflow-hidden"><div className="relative"><Cover id={x.id} className="h-40"/>{done&&<span className="absolute top-2 left-2 bg-sage rounded-full px-3 py-1 text-xs font-bold">✓ Done</span>}</div><div className="p-4 space-y-2">
+      <div className="flex gap-1"><Text value={x.title} label="Dream" onChange={v=>E.set(x.id,"title",v)} className="font-bold"/><Del onClick={()=>E.del(x.id)}/></div>
+      <Sel label="Category" value={x.category} onChange={v=>E.set(x.id,"category",v)} options={BCATS} className="text-xs rounded-full bg-butter px-3 py-1"/>
+      <label className="flex items-center gap-2 text-sm"><Check on={done} label={"Done: "+x.title} onChange={v=>E.set(x.id,"status",v?"Completed":"Dreaming")}/>Done</label>
+      <Text area value={x.notes} placeholder="Notes…" onChange={v=>E.set(x.id,"notes",v)} className="text-sm"/></div></article>})}</div>
+  </Page>;
+}
+/* ---------- SELF-CARE: Challenges ---------- */
+function Challenges(){
+  const{data,up}=useApp();const E=useEdit("challenges");const t=today();const[f,setF]=useState("All");const[ym,setYm]=useState(t.slice(0,7));const[make,setMake]=useState(false);
+  const list=data.challenges.filter(c=>f==="All"||c.id===f);
+  const end=c=>add(c.start,c.days-1),active=(c,d)=>d>=c.start&&d<=end(c);
+  const full=(c,d)=>c.tasks.length>0&&c.tasks.every(k=>c.log[d+"|"+k.id]);
+  const flip=(c,d,k)=>E.mod(c.id,x=>{const key=d+"|"+k;if(x.log[key])delete x.log[key];else x.log[key]=1});
+  const doneDays=c=>Array.from({length:c.days},(_,i)=>add(c.start,i)).filter(d=>full(c,d)).length;
+  const chart=weekOf(t).map((d,i)=>{let n=0,all=0;list.forEach(c=>{if(active(c,d))c.tasks.forEach(k=>{all++;if(c.log[d+"|"+k.id])n++})});return{label:DAYS[i],value:all?Math.round(n/all*100):0}});
+  return <Page title="Challenges" sub="Short runs, small daily wins." right={<button className="btn" onClick={()=>setMake(true)}><Icon name="Plus" size={16}/>New challenge</button>}>
+    <Pills options={[["All","All"],...data.challenges.map(c=>[c.id,c.name])]} value={f} onChange={setF}/>
+    <div className="grid lg:grid-cols-3 gap-4 items-start">
+      <section className="card"><Title sub={fmt(t)}>Today</Title>{list.filter(c=>active(c,t)).map(c=><div key={c.id} className="mb-3"><b className="text-sm">{c.name}</b>{c.tasks.map(k=><label key={k.id} className="flex items-center gap-2 py-1 text-sm"><Check on={c.log[t+"|"+k.id]} label={k.text} onChange={()=>flip(c,t,k.id)}/>{k.text}</label>)}</div>)}{!list.some(c=>active(c,t))&&<Empty>No active challenge today.</Empty>}</section>
+      <section className="card"><Title sub="% of tasks done each day">This week</Title><BarChart rows={chart} unit="%"/></section>
+      <div className="space-y-3 min-w-0">{list.map((c,i)=><section key={c.id} className={"rounded-3xl p-4 "+HCOL[i%5]}><div className="flex gap-1"><Text value={c.name} label="Challenge name" onChange={v=>E.set(c.id,"name",v)} className="font-display"/><Del onClick={()=>{E.del(c.id);setF("All")}}/></div><div className="grid grid-cols-7 gap-1 my-2">{weekOf(t).map((d,j)=><div key={d} className="text-center text-[11px]">{DAYS[j][0]}<div className={"h-6 rounded-md "+(full(c,d)?"bg-clay":active(c,d)?"bg-white":"bg-white/40")}/></div>)}</div><p className="text-sm font-bold">{doneDays(c)} of {c.days} days</p></section>)}</div>
+    </div>
+    <section className="card"><Title right={<MonthNav ym={ym} onChange={setYm}/>}>Challenge calendar</Title><MonthGrid ym={ym} render={d=><div key={d} className={"min-h-24 rounded-xl border p-1 min-w-0 "+(d===t?"border-clay":"border-line")}><span className="text-xs font-bold">{+d.slice(8)}</span>{list.filter(c=>active(c,d)).flatMap(c=>c.tasks.map(k=><button key={c.id+k.id} aria-pressed={!!c.log[d+"|"+k.id]} aria-label={`${k.text} ${fmt(d)}`} disabled={d>t} onClick={()=>flip(c,d,k.id)} className={"block w-full truncate text-left text-[11px] rounded-full px-2 mt-0.5 "+(c.log[d+"|"+k.id]?"bg-clay text-white":"bg-cream")}>{c.log[d+"|"+k.id]?"✓ ":""}{k.text}</button>))}</div>}/></section>
+    {make&&<Modal title="New challenge" onClose={()=>setMake(false)}><form className="space-y-2" onSubmit={e=>{e.preventDefault();const v=new FormData(e.target),id=uid();E.push({id,name:v.get("name"),days:Math.max(1,Math.min(366,+v.get("days"))),start:v.get("start"),tasks:v.get("tasks").split(",").map(s=>s.trim()).filter(Boolean).map(text=>({id:uid(),text})),log:{}});setF("All");setMake(false)}}>
+      <input required name="name" className="field w-full" placeholder="Name" aria-label="Name"/><input required name="tasks" className="field w-full" placeholder="Daily tasks, separated by commas" aria-label="Daily tasks"/><label className="block text-sm">Days <input name="days" type="number" min="1" max="366" defaultValue="21" className="field"/></label><label className="block text-sm">Starts <input name="start" type="date" required defaultValue={t} className="field"/></label><button className="btn">Create</button></form></Modal>}
+  </Page>;
+}
+
+/* ---------- Workouts ---------- */
+const WT={Strength:"bg-blush",Cardio:"bg-sky",Yoga:"bg-sage"};
+function Workouts(){
+  const{data,up,drop}=useApp();const t=today(),S=useEdit("sessions"),P=useEdit("plan");const[f,setF]=useState("All");const[adding,setAdding]=useState(null);
+  const[lf,setLf]=useState({date:t,exercise:"",sets:3,reps:10,weight:""});
+  const week=weekOf(t),wk=data.doneW.filter(w=>week.includes(w.date));
+  const dates={};data.doneW.forEach(w=>dates[w.date]=1);
+  const heavy=[...data.lifts].sort((a,b)=>b.weight-a.weight)[0];
+  const imp=[...new Set(data.lifts.map(l=>l.exercise))].map(n=>{const l=data.lifts.filter(x=>x.exercise===n).sort((a,b)=>a.date.localeCompare(b.date));return[n,l[l.length-1].weight-l[0].weight]}).sort((a,b)=>b[1]-a[1])[0];
+  const log=s=>up(d=>{d.doneW.push({id:uid(),date:t,name:s.name,type:s.type,mins:+s.mins||0})});
+  const rec=(k,label)=><label className="block py-2 border-t border-line text-xs text-mute">{label}<Text value={data.records[k]} placeholder="Add your record" onChange={v=>up(d=>{d.records[k]=v})} className="text-sm text-ink"/></label>;
+  const metric=(l,v,c,i)=><div className={"rounded-3xl p-4 flex items-center gap-3 "+c}><Icon name={i} size={24}/><div><div className="font-display text-2xl">{v}</div><div className="text-sm">{l}</div></div></div>;
+  return <Page title="Workouts" sub="Plan the week, log what you do.">
+    <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2 items-start">{DAYS.map((d,i)=><section key={d} className="card !p-3 space-y-1"><h2 className="font-display uppercase">{d}</h2>{data.plan.filter(p=>p.day===i).map(p=><div key={p.id} className={"rounded-2xl p-2 text-sm "+WT[p.type]}><Text value={p.name} label="Workout" onChange={v=>P.set(p.id,"name",v)}/><div className="flex justify-between items-center text-xs"><span>{p.type}</span><button className="underline" onClick={()=>log({...p,mins:data.sessions.find(s=>s.name===p.name)?.mins||30})}>Log today</button><Del onClick={()=>P.del(p.id)}/></div></div>)}<button className="ghost w-full" onClick={()=>setAdding(i)}>+ Add</button></section>)}</div>
+    <h2 className="font-display text-2xl">HOW IT'S GOING</h2>
+    <div className="grid lg:grid-cols-3 gap-4 items-start">
+      <div className="space-y-3">{metric("Workouts done",data.doneW.length,"bg-blush","Dumbbell")}{metric("Total minutes moved",data.doneW.reduce((s,w)=>s+(+w.mins||0),0),"bg-sage","Clock")}{metric("Day streak",streak(dates),"bg-butter","Flame")}</div>
+      <section className="card"><Title sub="Minutes this week">Duration</Title><BarChart rows={week.map((d,i)=>({label:DAYS[i],value:wk.filter(w=>w.date===d).reduce((s,w)=>s+(+w.mins||0),0)}))} unit="min"/><div className="mt-2 max-h-40 overflow-y-auto">{[...data.doneW].sort((a,b)=>b.date.localeCompare(a.date)).map(w=><div key={w.id} className="flex items-center gap-2 text-sm border-t border-line py-1"><span className="flex-1 min-w-0">{fmt(w.date)} · {w.name} · {w.mins} min</span><Del onClick={()=>drop("doneW",w.id)}/></div>)}</div></section>
+      <section className="card"><Title>Personal Records</Title><div className="py-2 border-t border-line"><p className="text-xs text-mute">Heaviest lift</p><p className="text-sm">{heavy?`${heavy.exercise} ${heavy.weight} kg`:"Log a set below"}</p></div><div className="py-2 border-t border-line"><p className="text-xs text-mute">Most improved</p><p className="text-sm">{imp&&imp[1]>0?`${imp[0]} +${imp[1]} kg`:"Needs two sessions"}</p></div>{rec("far","Furthest")}{rec("hold","Longest hold")}</section>
+    </div>
+    <div className="flex flex-wrap justify-between gap-2 items-center"><h2 className="font-display text-2xl">YOUR WORKOUTS</h2><button className="btn" onClick={()=>{S.push({name:"New workout",type:f==="All"?"Strength":f,mins:30})}}><Icon name="Plus" size={16}/>New workout</button></div>
+    <Pills options={["All",...Object.keys(WT)]} value={f} onChange={setF}/>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{data.sessions.filter(s=>f==="All"||s.type===f).map(s=><article key={s.id} className="card space-y-2"><div className="flex gap-1"><Text value={s.name} label="Workout name" onChange={v=>S.set(s.id,"name",v)} className="font-display"/><Del onClick={()=>S.del(s.id)}/></div><Sel label="Type" value={s.type} onChange={v=>S.set(s.id,"type",v)} options={Object.keys(WT)} className={"text-xs rounded-full px-3 py-1 "+WT[s.type]}/><label className="block text-sm"><Num label="Minutes" value={s.mins} onChange={v=>S.set(s.id,"mins",v)}/> min</label><button className="ghost" onClick={()=>log(s)}>Log today</button></article>)}</div>
+    <details className="card"><summary className="font-display text-xl cursor-pointer">Weight and rep log</summary><form className="grid grid-cols-2 sm:grid-cols-6 gap-2 mt-3" onSubmit={e=>{e.preventDefault();up(d=>{d.lifts.push({id:uid(),...lf,weight:+lf.weight})});setLf({...lf,weight:""})}}>{[["date","date"],["exercise","text"],["sets","number"],["reps","number"],["weight","number"]].map(([k,type])=><label key={k} className="text-xs text-mute capitalize">{k==="weight"?"Weight (kg)":k}<input required type={type} min="0" step="any" className="field w-full text-ink" value={lf[k]} onChange={e=>setLf({...lf,[k]:e.target.value})}/></label>)}<button className="btn self-end">Log set</button></form>{[...data.lifts].sort((a,b)=>b.date.localeCompare(a.date)).map(l=><div key={l.id} className="flex items-center text-sm border-t border-line py-1 mt-1"><span className="flex-1">{fmt(l.date)} · {l.exercise} · {l.sets}×{l.reps} · {l.weight} kg</span><Del onClick={()=>drop("lifts",l.id)}/></div>)}</details>
+    {adding!==null&&<Modal title={"Schedule on "+DAYS[adding]} onClose={()=>setAdding(null)}><form className="space-y-2" onSubmit={e=>{e.preventDefault();const v=new FormData(e.target);P.push({day:adding,name:v.get("name"),type:v.get("type")});setAdding(null)}}><input required name="name" className="field w-full" placeholder="Workout name" aria-label="Workout name"/><select name="type" aria-label="Type" className="field w-full">{Object.keys(WT).map(k=><option key={k}>{k}</option>)}</select><button className="btn">Add</button></form></Modal>}
+  </Page>;
+}
+
+/* ---------- Meals ---------- */
+function Meals(){
+  const{data,up}=useApp();const R=useEdit("recipes");
+  return <Page title="Meals" sub="Plan the week, save what you love.">
+    <section className="card"><Title>Weekly meal plan</Title><div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">{DAYS.map((d,i)=><div key={d} className="rounded-2xl bg-cream p-3"><h3 className="font-display">{d}</h3>{["Breakfast","Lunch","Dinner","Snack"].map(m=><label key={m} className="block text-xs text-mute mt-2">{m}<Text value={data.meals[i+"-"+m]} placeholder="—" label={d+" "+m} className="text-sm text-ink" onChange={v=>up(n=>{n.meals[i+"-"+m]=v})}/></label>)}</div>)}</div></section>
+    <section className="card"><Title>Recipes</Title><Add placeholder="New recipe name" onAdd={title=>R.push({title,minutes:20,ingredients:"",steps:""})}/></section>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">{data.recipes.map(r=><article key={r.id} className="card !p-0 overflow-hidden"><Cover id={r.id} className="h-36"/><div className="p-4"><div className="flex gap-1"><Text value={r.title} label="Recipe name" className="font-display text-lg" onChange={v=>R.set(r.id,"title",v)}/><Del onClick={()=>R.del(r.id)}/></div><label className="text-sm text-mute"><Num label="Minutes" value={r.minutes} onChange={v=>R.set(r.id,"minutes",v)}/> minutes</label><Text area value={r.ingredients} placeholder="Ingredients" className="text-sm mt-2" onChange={v=>R.set(r.id,"ingredients",v)}/><Text area value={r.steps} placeholder="Method" className="text-sm" onChange={v=>R.set(r.id,"steps",v)}/></div></article>)}</div>
+  </Page>;
+}
+
+/* ---------- Self-love ---------- */
+function SelfLove(){
+  const{data,up}=useApp();const t=today();const[day,setDay]=useState(t);
+  const w=data.wellbeing[day]||{},j=data.diary[day]||{};
+  const setW=(k,v)=>up(d=>{d.wellbeing[day]={...d.wellbeing[day],[k]:v}});
+  const setJ=(k,v)=>up(d=>{d.diary[day]={...d.diary[day],[k]:v}});
+  const scale=(k,label,faces)=><div className="mb-3"><p className="text-sm mb-1">{label}</p><div className="flex gap-1">{faces.map((e,i)=><button key={i} aria-label={label+" "+(i+1)+" of 5"} aria-pressed={w[k]===i+1} onClick={()=>setW(k,i+1)} className={"rounded-xl text-xl size-10 "+(w[k]===i+1?"bg-blush ring-2 ring-clay":"bg-cream")}>{e}</button>)}</div></div>;
+  const entries=Object.keys(data.diary).filter(k=>Object.values(data.diary[k]).some(Boolean)).sort().reverse();
+  return <Page title="Self-love" sub="How are you, really?" right={<input type="date" aria-label="Date" className="field" value={day} max={t} onChange={e=>e.target.value&&setDay(e.target.value)}/>}>
+    <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <section className="card"><Title>Physical state</Title>{scale("energy","Energy",["🪫","😴","🙂","⚡","🌟"])}<div className="flex flex-wrap gap-3 text-sm"><label>Sleep (hours)<br/><Num label="Sleep hours" value={w.sleep} onChange={v=>setW("sleep",v)}/></label><label>Water (glasses)<br/><Num label="Water glasses" value={w.water} onChange={v=>setW("water",v)}/></label></div><Text area value={w.body} onChange={v=>setW("body",v)} placeholder="How does your body feel?" className="text-sm mt-2"/></section>
+      <section className="card"><Title>Mental state</Title>{scale("mood","Mood",["😞","😕","😐","🙂","😄"])}{scale("calm","Calm",["🌪️","🌧️","⛅","🌤️","☀️"])}<Text area value={w.mind} onChange={v=>setW("mind",v)} placeholder="What's on your mind?" className="text-sm"/></section>
+      <section className="card !bg-butter/40"><Title sub={fmt(day)}>Diary</Title><p className="text-sm font-bold">Today I'm grateful for…</p>{[1,2,3].map(n=><Text key={n} value={j["g"+n]} placeholder={n+"."} label={"Grateful "+n} onChange={v=>setJ("g"+n,v)}/>)}<p className="text-sm font-bold mt-3">One kind thing about me</p><Text value={j.kind} placeholder="I…" onChange={v=>setJ("kind",v)}/><Text area rows="6" value={j.text} onChange={v=>setJ("text",v)} placeholder="Dear diary…" className="text-sm mt-2"/></section>
+      <section className="card"><Title>Past entries</Title>{entries.map(k=><button key={k} onClick={()=>setDay(k)} className="block w-full text-left border-t border-line py-2"><b className="text-sm">{fmt(k)}</b><span className="block text-xs text-mute truncate">{[data.diary[k].g1,data.diary[k].kind,data.diary[k].text].filter(Boolean).join(" · ")}</span></button>)}{!entries.length&&<Empty>Your entries will collect here.</Empty>}</section>
+    </div>
+    <section className="card"><Title sub="Score each area from 0 to 10">Life balance wheel</Title><div className="grid md:grid-cols-2 gap-4 items-center"><Wheel values={data.wheel}/><div className="grid grid-cols-2 gap-3">{AREAS.map((a,i)=><label key={a} className="text-sm">{a} <b>{data.wheel[i]}</b><input type="range" min="0" max="10" value={data.wheel[i]} className="w-full accent-[#9c5f49]" onChange={e=>up(d=>{d.wheel[i]=+e.target.value})}/></label>)}</div></div></section>
+  </Page>;
+}
+/* ---------- LIFESTYLE: Money ---------- */
+const CATS=["Salary","Housing","Food","Transport","Bills","Shopping","Health","Fun","Savings","Other"];
+function Money(){
+  const{data,up,drop}=useApp();const t=today(),T=useEdit("tx"),B=useEdit("bills");
+  const[ym,setYm]=useState(t.slice(0,7));const[tab,setTab]=useState("Spending");const[dir,setDir]=useState("Spending");const[form,setForm]=useState(null);
+  const money=n=>(n<0?"−":"")+data.currency+" "+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const type=dir==="Spending"?"Expense":"Income";
+  const tx=data.tx.filter(x=>x.date.startsWith(ym));
+  const sum=(l,k)=>l.filter(x=>x.type===k).reduce((s,x)=>s+(+x.amount||0),0);
+  const inc=sum(tx,"Income"),out=sum(tx,"Expense");
+  const cats=CATS.map(c=>[c,tx.filter(x=>x.type===type&&x.category===c).reduce((s,x)=>s+(+x.amount||0),0)]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
+  const last=monthDays(ym).length,billDate=b=>ym+"-"+pad(Math.min(Math.max(1,+b.day||1),last));
+  const pay=(b,v)=>up(d=>{d.bills.find(x=>x.id===b.id).paid[ym]=v;d.tx=d.tx.filter(x=>!(x.billId===b.id&&x.date.startsWith(ym)));if(v)d.tx.push({id:uid(),billId:b.id,type:"Expense",amount:+b.amount||0,category:"Bills",note:b.name,date:billDate(b)})});
+  const open=date=>setForm({date,type,amount:"",category:type==="Income"?"Salary":"Food",note:""});
+  return <Page title="Money" sub="Spending calendar" right={<div className="flex flex-wrap gap-2 items-center"><Seg options={["Overview","Spending"]} value={tab} onChange={setTab}/><button className="btn" onClick={()=>open(ym===t.slice(0,7)?t:ym+"-01")}><Icon name="Plus" size={16}/>Add spending</button></div>}>
+    <div className="flex flex-wrap justify-between gap-2"><MonthNav ym={ym} onChange={setYm}/><Pills options={["Spending","Money in"]} value={dir} onChange={setDir}/></div>
+    {tab==="Spending"?<section className="card !p-3"><Title sub="Unticked bills aren't in the total until paid">{money(sum(tx,type))} {dir==="Spending"?"spent":"received"}</Title><MonthGrid ym={ym} min={760} render={d=>{const l=tx.filter(x=>x.date===d&&x.type===type),due=type==="Expense"?data.bills.filter(b=>billDate(b)===d&&!b.paid[ym]):[],total=l.reduce((s,x)=>s+(+x.amount||0),0);return <div key={d} className={"min-h-28 rounded-xl border p-1 min-w-0 "+(d===t?"border-clay":"border-line")}><div className="flex justify-between items-center gap-1"><button className="text-xs font-bold ghost !px-1.5 !py-0" aria-label={"Add on "+fmt(d)} onClick={()=>open(d)}>{+d.slice(8)}</button>{total>0&&<span className="text-[11px] font-bold">{total.toFixed(2)}</span>}</div>{l.map(x=><div key={x.id} className="text-[11px] truncate" title={x.note}>{x.billId?"✓ ":""}{x.note||x.category} {(+x.amount).toFixed(0)}</div>)}{due.map(b=><label key={b.id} className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={false} onChange={()=>pay(b,true)} aria-label={"Paid: "+b.name}/><span className="truncate">{b.name}</span></label>)}</div>}}/></section>
+    :<><div className="grid sm:grid-cols-3 gap-4">{[["Income",inc,"bg-sage"],["Expenses",out,"bg-blush"],["Left over",inc-out,"bg-butter"]].map(([l,v,c])=><div key={l} className={"rounded-3xl p-5 "+c}><div className="text-sm">{l}</div><div className="font-display text-2xl break-words">{money(v)}</div></div>)}</div>
+      <div className="grid lg:grid-cols-2 gap-4 items-start"><section className="card"><Title>{dir} by category</Title>{cats.map(([c,v])=><div key={c} className="mb-3"><div className="flex justify-between text-sm"><span>{c}</span><span>{money(v)}</span></div><Bar pct={v/cats[0][1]*100}/></div>)}{!cats.length&&<Empty>Nothing yet this month.</Empty>}</section>
+        <section className="card"><Title>Recurring bills</Title>{data.bills.map(b=><div key={b.id} className="flex items-center gap-2 py-2 border-t border-line"><Check on={b.paid[ym]} label={"Paid: "+b.name} onChange={v=>pay(b,v)}/><div className="flex-1 min-w-0"><Text value={b.name} label="Bill name" onChange={v=>B.set(b.id,"name",v)} className="text-sm"/><label className="text-xs text-mute">Due day <Num label="Due day" className="bare !w-14" value={b.day} onChange={v=>B.set(b.id,"day",v)}/></label></div><Num label="Bill amount" value={b.amount} onChange={v=>B.set(b.id,"amount",v)}/><Del onClick={()=>B.del(b.id)}/></div>)}<Add placeholder="New bill" onAdd={name=>B.push({name,amount:0,day:1,paid:{}})}/></section></div></>}
+    <section className="card"><Title>Transactions</Title>{[...tx].filter(x=>x.type===type).sort((a,b)=>b.date.localeCompare(a.date)).map(x=><div key={x.id} className="flex flex-wrap items-center gap-2 py-2 border-t border-line text-sm"><span className="w-20 text-mute">{fmt(x.date,{month:"short",day:"numeric"})}</span><div className="flex-1 basis-28"><Text value={x.note} placeholder={x.category} label="Note" onChange={v=>T.set(x.id,"note",v)}/></div><span className="rounded-full bg-cream px-2 text-xs">{x.category}</span><Num label="Amount" value={x.amount} onChange={v=>T.set(x.id,"amount",v)}/><Del onClick={()=>up(d=>{d.tx=d.tx.filter(z=>z.id!==x.id);const b=d.bills.find(z=>z.id===x.billId);if(b)delete b.paid[x.date.slice(0,7)]})}/></div>)}</section>
+    {form&&<Modal title={form.type==="Income"?"Add money in":"Add spending"} onClose={()=>setForm(null)}><form className="space-y-2" onSubmit={e=>{e.preventDefault();T.push({...form,amount:+form.amount});setYm(form.date.slice(0,7));setForm(null)}}><input type="date" required aria-label="Date" className="field w-full" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/><input type="number" required min="0" step="0.01" placeholder="Amount" aria-label="Amount" className="field w-full" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/><Sel label="Category" className="field w-full" value={form.category} onChange={v=>setForm({...form,category:v})} options={CATS}/><input placeholder="Note" aria-label="Note" className="field w-full" value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/><button className="btn">Save</button></form></Modal>}
+  </Page>;
+}
+
+/* ---------- Library ---------- */
+const MEDIA={Books:["Book","book","Reading Now","Author","pages","page"],Movies:["Movie","movie","Watching Now","Director","parts","part"],Shows:["Show","show","Watching Now","Creator","episodes","episode"],Songs:["Song","song","Listening Now","Artist","plays","play"]};
+const LST=["In Progress","Completed","Wishlist"];
+const GENRES=["Fiction","Non-fiction","Sci-Fi","Thriller","Documentary","Drama","Romance","Fantasy","Animation","Pop","Classical"];
+const COUNTRIES=["Malaysia","Japan","South Korea","USA","UK","France","Other"];
+const SWATCH=["#9c5f49","#5f7a5a","#52708a","#a8763a","#73608c","#7d6451"];
+function ItemForm({kind,item,onSave,onClose}){
+  const[v,setV]=useState(item||{title:"",by:"",genre:GENRES[0],country:"Malaysia",status:kind==="Song"?"Completed":"Wishlist",color:SWATCH[0],rating:0,total:kind==="Book"?300:kind==="Show"?10:1,current:0,mood:"",lyrics:"",notes:"",spotifyTrackId:"",albumArtUrl:"",previewUrl:""});
+  const f=(k,l,type="text",list)=><label className="block text-xs text-mute">{l}<input className="field w-full text-ink" type={type} min="0" required={k==="title"} list={list} value={v[k]??""} onChange={e=>setV({...v,[k]:type==="number"?+e.target.value:e.target.value})}/></label>;
+  return <Modal title={item?"Details":"Add a "+kind.toLowerCase()} onClose={onClose}><form className="space-y-2" onSubmit={e=>{e.preventDefault();onSave(v)}}>
+    {f("title","Title")}{f("by",kind==="Book"?"Author":kind==="Song"?"Artist":"Creator")}{f("genre","Genre","text","genres")}{f("country","Country / region","text","countries")}
+    <datalist id="genres">{GENRES.map(g=><option key={g} value={g}/>)}</datalist><datalist id="countries">{COUNTRIES.map(g=><option key={g} value={g}/>)}</datalist>
+    <div className="flex flex-wrap items-center gap-2"><Sel label="Status" value={v.status} onChange={s=>setV({...v,status:s})} options={LST}/><Stars value={v.rating} onChange={r=>setV({...v,rating:r})}/></div>
+    <div className="flex gap-2" aria-label="Cover color">{SWATCH.map(c=><button type="button" key={c} aria-label={"Color "+c} aria-pressed={v.color===c} onClick={()=>setV({...v,color:c})} className={"size-7 rounded-full "+(v.color===c?"ring-2 ring-offset-2 ring-espresso":"")} style={{background:c}}/>)}</div>
+    {kind==="Song"?<>{f("mood","Mood tags (comma separated)")}{f("lyrics","Favorite lyrics or line")}{f("spotifyTrackId","Spotify track ID (optional)")}</>:<div className="grid grid-cols-2 gap-2">{f("current","Current "+(kind==="Book"?"page":kind==="Show"?"episode":"part"),"number")}{f("total","Total","number")}</div>}
+    <label className="block text-xs text-mute">Notes<textarea className="field w-full text-ink" value={v.notes} onChange={e=>setV({...v,notes:e.target.value})}/></label><button className="btn">Save</button></form></Modal>;
+}
+function Spine({x,onClick}){return <button onClick={onClick} title={x.title} aria-label={"Open "+x.title} className="rounded-t-md w-9 shrink-0 text-cream text-[11px] overflow-hidden" style={{background:x.color,height:110+hash(x.title)%50,writingMode:"vertical-rl"}}><span className="p-1 inline-block max-h-full truncate">{x.title}</span></button>}
+function Library({go,openBackup}){
+  const{data,up,drop}=useApp();const t=today(),E=useEdit("library"),Q=useEdit("quotes");
+  const[tab,setTab]=useState("Books");const[sub,setSub]=useState("Overview");const[modal,setModal]=useState(null);const[genre,setGenre]=useState("All");const[country,setCountry]=useState("All");const[st,setSt]=useState("All");const[group,setGroup]=useState("No grouping");
+  const[ym,setYm]=useState(t.slice(0,7));const[qf,setQf]=useState("All");const[quote,setQuote]=useState("");const[pick,setPick]=useState(null);const[spot,setSpot]=useState(false);
+  const[kind,one,nowLabel,,units,unit]=MEDIA[tab];
+  const items=data.library.filter(x=>x.type===kind),song=kind==="Song";
+  const active=items.filter(x=>x.status==="In Progress"),cur=active.find(x=>x.id===pick)||active[0];
+  const dates={};items.forEach(x=>Object.entries(x.log).forEach(([d,n])=>{if(n>0)dates[d]=1}));
+  const seven=Array.from({length:7},(_,i)=>add(t,i-6));
+  const recent=cur?Array.from({length:14},(_,i)=>+cur.log[add(t,-i)]||0).reduce((a,b)=>a+b,0)/14:0;
+  const left=cur?Math.max(0,cur.total-cur.current):0;
+  const step=n=>E.mod(cur.id,x=>{const c=Math.max(0,Math.min(x.total,x.current+n)),diff=c-x.current;x.current=c;x.log[t]=Math.max(0,(x.log[t]||0)+diff)});
+  const finish=()=>E.mod(cur.id,x=>{x.log[t]=(x.log[t]||0)+Math.max(0,x.total-x.current);x.current=x.total;x.status="Completed";x.finished=t});
+  const save=v=>{const done=v.status==="Completed"?{finished:v.finished||t}:{finished:""};if(v.id)E.mod(v.id,x=>Object.assign(x,v,done));else E.push({...v,...done,type:kind,log:{}});setModal(null)};
+  const goalYear="2027",gm=MONTHS.map((m,i)=>({label:m.slice(0,1)+m.slice(1,3),value:items.filter(x=>x.status==="Completed"&&(x.finished||"").startsWith(goalYear+"-"+pad(i+1))).length}));
+  const goal=kind==="Book"?data.bookGoal:data.config["goal"+kind]??12;
+  const goalDone=gm.reduce((s,r)=>s+r.value,0);
+  const notes=data.quotes.filter(q=>items.some(x=>x.id===q.itemId)&&(qf==="All"||q.itemId===qf)).sort((a,b)=>b.date.localeCompare(a.date));
+  const title=id=>items.find(x=>x.id===id)?.title;
+  const addQuote=(id,text)=>Q.push({itemId:id,text,date:t});
+  const card=x=><article key={x.id} className="card !p-0 overflow-hidden"><div className="h-28 flex items-end p-3 text-cream" style={{background:x.color}}><button className="font-display text-lg text-left" onClick={()=>setModal(x)}>{x.title}</button></div><div className="p-3 space-y-1 text-sm"><p className="text-mute">{x.by} · {x.genre} · {x.country}</p><div className="flex justify-between items-center"><Sel label="Status" value={x.status} onChange={v=>E.mod(x.id,z=>{z.status=v;z.finished=v==="Completed"?t:""})} options={LST}/><Del onClick={()=>E.del(x.id)}/></div><Stars value={x.rating} onChange={v=>E.set(x.id,"rating",v)}/></div></article>;
+  const shown=items.filter(x=>(genre==="All"||x.genre===genre)&&(country==="All"||x.country===country)&&(st==="All"||x.status===st));
+  const groups=group==="No grouping"?[["",shown]]:[...new Set(shown.map(x=>x[group==="By genre"?"genre":"country"]||"Unsorted"))].map(g=>[g,shown.filter(x=>(x[group==="By genre"?"genre":"country"]||"Unsorted")===g)]);
+  const feed=<section className="card"><Title right={<Sel label="Filter by title" value={qf} onChange={setQf} options={[["All","All titles"],...items.map(x=>[x.id,x.title])]} className="field max-w-40"/>}>Notes & Quotes</Title>
+    {items.length>0&&<form className="flex gap-2 mb-2" onSubmit={e=>{e.preventDefault();if(quote.trim()){addQuote(qf==="All"?(cur||items[0]).id:qf,quote.trim());setQuote("")}}}><input className="field flex-1" aria-label="New note or quote" placeholder={"Note for "+title(qf==="All"?(cur||items[0]).id:qf)} value={quote} onChange={e=>setQuote(e.target.value)}/><button className="btn">Save</button></form>}
+    <div className="max-h-80 overflow-y-auto">{notes.map(q=><div key={q.id} className="border-t border-line py-2"><Text area rows="2" value={q.text} label="Note" onChange={v=>Q.set(q.id,"text",v)} className="text-sm italic"/><div className="flex justify-between text-xs text-mute"><span>{title(q.itemId)} · {fmt(q.date)}</span><Del onClick={()=>Q.del(q.id)}/></div></div>)}{!notes.length&&<Empty>No notes yet.</Empty>}</div></section>;
+  return <Page title="Library" sub="Books, movies, shows and songs." right={<div className="flex flex-wrap gap-2"><button className="ghost" onClick={openBackup}>Export / Import JSON</button>{song&&<button className="ghost" onClick={()=>setSpot(true)}><Icon name="Music" size={16}/>Connect Spotify</button>}<button className="btn" onClick={()=>setModal("new")}><Icon name="Plus" size={16}/>Add a {one}</button></div>}>
+    <Pills options={Object.keys(MEDIA)} value={tab} onChange={v=>{setTab(v);setSub("Overview");setQf("All");setPick(null);setGenre("All");setCountry("All");setSt("All")}}/>
+    {!song&&<Seg options={["Overview","Catalog","Notes"]} value={sub} onChange={setSub}/>}
+    {song?<section className="card"><Title>Music log</Title>{items.map(x=><div key={x.id} className="flex items-center gap-3 border-t border-line py-2"><div className="size-12 rounded-xl shrink-0 flex items-center justify-center text-cream" style={{background:x.color}}><Icon name="Music"/></div><button className="flex-1 min-w-0 text-left" onClick={()=>setModal(x)}><b className="block">{x.title}</b><span className="text-sm text-mute">{x.by} · {x.genre} · {x.country}</span><span className="block text-xs">{x.mood.split(",").map(s=>s.trim()).filter(Boolean).map(s=><span key={s} className="inline-block bg-lilac rounded-full px-2 mr-1">{s}</span>)}</span>{(x.lyrics||x.notes)&&<span className="block text-sm italic break-words">{x.lyrics||x.notes}</span>}</button><Stars value={x.rating} onChange={v=>E.set(x.id,"rating",v)}/><Del onClick={()=>E.del(x.id)}/></div>)}{!items.length&&<Empty>Add your first song.</Empty>}</section>
+    :sub==="Overview"?<>
+      <div className="grid lg:grid-cols-3 gap-4 items-start">
+        <section className="rounded-3xl p-5 text-cream bg-[#382B26] min-w-0"><h2 className="font-display text-xl mb-2">{nowLabel}</h2>{cur?<>{active.length>1&&<Sel label="Active title" value={cur.id} onChange={setPick} options={active.map(x=>[x.id,x.title])} className="text-sm bg-[#2C221E] rounded-lg p-1 max-w-full mb-2"/>}
+          <div className="flex gap-3"><div className="w-20 h-28 rounded-lg shrink-0 p-2 text-xs overflow-hidden" style={{background:cur.color}}>{cur.title}</div><div className="min-w-0"><b>{cur.title}</b><p className="text-sm opacity-80">{cur.by}</p><p className="mt-2">{unit[0].toUpperCase()+unit.slice(1)} {cur.current} of {cur.total}</p><div className="flex gap-1 mt-1"><button className="rounded-full bg-white/15 px-3" aria-label={"Back one "+unit} onClick={()=>step(-1)}>−</button><button className="rounded-full bg-cream text-espresso px-4" aria-label={"Add one "+unit} onClick={()=>step(1)}>+</button></div></div></div>
+          <div className="my-3"><Bar pct={cur.current/cur.total*100}/></div><p className="text-sm">{recent.toFixed(1)} {units}/day (last 14 days)</p><p className="text-sm">Estimated finish: {recent>0?fmt(add(t,Math.ceil(left/recent)),{month:"short",day:"numeric",year:"numeric"}):"log progress first"}</p>
+          <div className="flex flex-wrap gap-2 my-3"><button className="rounded-full bg-cream text-espresso px-3 py-1 text-sm" onClick={finish}>Finished it</button><button className="rounded-full border border-white/30 px-3 py-1 text-sm" onClick={()=>setModal({quoteFor:cur.id})}>Add a quote</button></div>
+          <div className="flex items-end gap-1 h-20">{seven.map(d=>{const max=Math.max(1,...seven.map(z=>cur.log[z]||0));return <div key={d} className="flex-1 h-full flex flex-col justify-end items-center text-[10px]" title={`${fmt(d)}: ${cur.log[d]||0} ${units}`}><span>{cur.log[d]||""}</span><div className="w-full rounded-t bg-[#d99f8a]" style={{height:(cur.log[d]||0)/max*60+"%"}}/><span>{fmt(d,{weekday:"narrow"})}</span></div>})}</div></>:<p className="text-sm opacity-80">Set a title to "In Progress" to track it here.</p>}</section>
+        <section className="card"><Title sub={streak(dates)+" day streak"}>Activity Days</Title><MonthNav ym={ym} onChange={setYm}/><div className="mt-2"><MonthGrid ym={ym} min={0} render={d=><div key={d} className={"rounded-lg text-center text-xs py-1.5 "+(dates[d]?"bg-clay text-white font-bold":"bg-cream")} aria-label={fmt(d)+(dates[d]?", active":"")}>{+d.slice(8)}</div>}/></div></section>
+        {feed}</div>
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <section className="card"><Title sub={`Titles marked completed during ${goalYear}`}>{goalYear} Goal</Title><p className="font-display text-3xl">{goalDone} / {goal} <span className="text-base text-mute">{tab.toLowerCase()} completed</span></p><Bar pct={goalDone/(goal||1)*100}/><label className="text-sm">Goal <Num label="Yearly goal" value={goal} onChange={v=>up(d=>{if(kind==="Book")d.bookGoal=+v||0;else d.config["goal"+kind]=+v||0})}/></label><BarChart rows={gm} unit="done"/></section>
+        <section className="card"><Title sub="Tap a spine for details">On Your Shelves</Title><div className="flex items-end gap-1 overflow-x-auto border-b-8 border-[#7d6451] min-h-44">{items.map(x=><Spine key={x.id} x={x} onClick={()=>setModal(x)}/>)}</div></section></div></>
+    :sub==="Catalog"?<><div className="card flex flex-wrap gap-2"><Sel label="Genre" value={genre} onChange={setGenre} options={[["All","All genres"],...[...new Set([...GENRES,...items.map(x=>x.genre).filter(Boolean)])].map(g=>[g,g])]} className="field"/><Sel label="Country" value={country} onChange={setCountry} options={[["All","All countries"],...[...new Set([...COUNTRIES,...items.map(x=>x.country).filter(Boolean)])].map(g=>[g,g])]} className="field"/><Sel label="Group by" value={group} onChange={setGroup} options={["No grouping","By genre","By country"]} className="field"/></div>
+      <Pills options={["All",...LST]} value={st} onChange={setSt}/>{groups.map(([g,l])=><div key={g}>{g&&<h2 className="font-display text-xl mb-2">{g}</h2>}<div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{l.map(card)}</div></div>)}{!shown.length&&<Empty>Nothing matches these filters.</Empty>}</>:feed}
+    {modal&&modal.quoteFor?<Modal title="Add a quote" onClose={()=>setModal(null)}><Add placeholder="Quote or note" onAdd={v=>{addQuote(modal.quoteFor,v);setModal(null)}}/></Modal>:modal&&<ItemForm kind={kind} item={modal==="new"?null:modal} onSave={save} onClose={()=>setModal(null)}/>}
+    {spot&&<Modal title="Connect Spotify" onClose={()=>setSpot(false)}><p className="text-sm">Spotify can't be connected yet. This page isn't allowed to contact Spotify's servers, so no sign-in or playback will work here.</p><p className="text-sm mt-2">Each song already stores a track ID, album art link and preview link, and Settings has a space for a Client ID, ready if you move this planner to your own web hosting.</p></Modal>}
+  </Page>;
+}
+
+/* ---------- Learning ---------- */
+function Learning(){
+  const{data}=useApp();const S=useEdit("skills"),C=useEdit("courses");const t=today();const[add_,setAdd]=useState(false);
+  const last=Array.from({length:28},(_,i)=>add(t,i-27));
+  return <Page title="Learning" sub="Practise a little, often." right={<button className="btn" onClick={()=>setAdd(true)}><Icon name="Plus" size={16}/>Add</button>}>
+    <h2 className="font-display text-2xl">PRACTISING</h2><div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{data.skills.map((s,i)=><article key={s.id} className="card !p-0 overflow-hidden"><div className={"p-4 flex justify-between "+HCOL[i%5]}><Icon name={s.icon} size={28}/><Del onClick={()=>S.del(s.id)}/></div><div className="p-4 space-y-2"><Text value={s.name} label="Skill" onChange={v=>S.set(s.id,"name",v)} className="font-display"/><Text value={s.focus} placeholder="Focus" onChange={v=>S.set(s.id,"focus",v)} className="text-sm text-mute"/><button className={s.log[t]?"ghost":"btn"} onClick={()=>S.mod(s.id,x=>{if(x.log[t])delete x.log[t];else x.log[t]=1})}>{s.log[t]?"✓ Logged today":"+ Log today"}</button><div className="grid grid-cols-7 gap-1 w-max" aria-label="Last 28 days">{last.map(d=><i key={d} title={fmt(d)} className={"size-3 rounded-full "+(s.log[d]?"bg-clay":"bg-stone-200")}/>)}</div></div></article>)}</div>
+    <h2 className="font-display text-2xl">COURSES</h2><div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{data.courses.map(c=>{const pct=c.total?Math.round(c.done/c.total*100):0,fin=pct>=100;return <article key={c.id} className="card space-y-2"><div className="flex justify-between"><span className={"rounded-full px-3 py-1 text-xs "+(fin?"bg-sage":"bg-sky")}>{fin?"Finished":"In progress"}</span><Del onClick={()=>C.del(c.id)}/></div><Text value={c.title} label="Course" onChange={v=>C.set(c.id,"title",v)} className="font-display"/><Bar pct={pct}/><p className="text-sm text-mute">{pct}% · {c.done} of {c.total} modules</p><label className="text-xs">Modules <Num label="Total modules" value={c.total} onChange={v=>C.mod(c.id,x=>{x.total=+v||0;x.done=Math.min(x.done,x.total)})}/></label>
+      <label className="flex gap-2 items-center text-sm"><Check on={false} label="Next module" onChange={()=>C.mod(c.id,x=>{x.done=Math.min(x.total,x.done+1)})}/>{fin?"All done":"Next module "+(c.done+1)}</label>{c.done>0&&<button className="text-xs underline text-mute" onClick={()=>C.set(c.id,"done",c.done-1)}>Undo last</button>}</article>})}</div>
+    {add_&&<Modal title="Add to learning" onClose={()=>setAdd(false)}><p className="text-sm">New skill</p><Add placeholder="Skill name" onAdd={name=>{S.push({name,icon:"Sparkles",focus:"",log:{}});setAdd(false)}}/><p className="text-sm mt-4">New course</p><Add placeholder="Course name" onAdd={title=>{C.push({title,total:10,done:0});setAdd(false)}}/></Modal>}
+  </Page>;
+}
+
+/* ---------- Travel ---------- */
+function Travel(){
+  const{data}=useApp();const E=useEdit("places");const[f,setF]=useState("All");
+  return <Page title="Travel" sub="Where you want to go, and where you've been."><Pills options={["All","Want to go","Visited"]} value={f} onChange={setF}/>
+    <section className="card"><Add placeholder="Add a place" onAdd={name=>{E.push({name,status:"Want to go",budget:0,saved:0,diary:""});setF("All")}}/></section>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">{data.places.filter(p=>f==="All"||p.status===f).map(p=><article key={p.id} className="card !p-0 overflow-hidden"><Cover id={p.id} className="h-44"/><div className="p-4 space-y-2"><div className="flex gap-1"><Text value={p.name} label="Place" onChange={v=>E.set(p.id,"name",v)} className="font-display text-lg"/><Del onClick={()=>E.del(p.id)}/></div><Sel label="Status" value={p.status} onChange={v=>E.set(p.id,"status",v)} options={["Want to go","Visited"]} className={"text-xs rounded-full px-3 py-1 "+(p.status==="Visited"?"bg-sage":"bg-butter")}/>
+      <div className="flex flex-wrap gap-2 text-xs"><label>Need ({data.currency})<br/><Num label="Amount needed" value={p.budget} onChange={v=>E.set(p.id,"budget",v)}/></label><label>Saved<br/><Num label="Amount saved" value={p.saved} onChange={v=>E.set(p.id,"saved",v)}/></label></div>
+      <Bar pct={p.budget>0?p.saved/p.budget*100:0}/><p className="text-xs text-mute">{data.currency} {Math.max(0,(p.budget||0)-(p.saved||0)).toLocaleString()} still to save</p>
+      {p.status==="Visited"?<><label className="text-xs text-mute">Date visited <input type="date" className="field !py-1" value={p.visited||""} onChange={e=>E.set(p.id,"visited",e.target.value)}/></label><Text area rows="4" value={p.diary} placeholder="Travel diary: what do you want to remember?" onChange={v=>E.set(p.id,"diary",v)} className="text-sm"/></>:<p className="text-xs text-mute">The diary opens once you mark it Visited.</p>}</div></article>)}</div>
+  </Page>;
+}
+
+/* ---------- People ---------- */
+const nextDate=s=>{if(!s)return null;const t=today();for(let y=+t.slice(0,4);;y++){const d=iso(new Date(y,+s.slice(5,7)-1,+s.slice(8)));if(d>=t)return d}};
+function People(){
+  const{data}=useApp();const E=useEdit("people");const t=today();
+  const soon=data.people.flatMap(p=>[["Birthday",p.birthday],["Anniversary",p.anniversary]].map(([k,d])=>({k,name:p.name,d:nextDate(d)}))).filter(x=>x.d&&x.d<=add(t,90)).sort((a,b)=>a.d.localeCompare(b.d));
+  return <Page title="People" sub="Remember what matters to them.">
+    <section className="card"><Title sub="Next 90 days">Coming up</Title>{soon.map((x,i)=><p key={i} className="text-sm py-1"><Icon name={x.k==="Birthday"?"Cake":"Heart"} size={14} className="inline mr-2"/><b>{fmt(x.d,{month:"short",day:"numeric"})}</b> · {x.name}'s {x.k.toLowerCase()}</p>)}{!soon.length&&<Empty>Nothing soon.</Empty>}<Add placeholder="Add a person" onAdd={name=>E.push({name,relation:"",birthday:"",anniversary:"",likes:"",dislikes:"",notes:""})}/></section>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">{data.people.map(p=><article key={p.id} className="card space-y-2"><div className="flex gap-1"><Text value={p.name} label="Name" onChange={v=>E.set(p.id,"name",v)} className="font-display text-lg"/><Del onClick={()=>E.del(p.id)}/></div><Text value={p.relation} placeholder="Relationship" onChange={v=>E.set(p.id,"relation",v)} className="text-sm text-mute"/>
+      {[["birthday","Birthday"],["anniversary","Anniversary"]].map(([k,l])=><label key={k} className="flex justify-between items-center text-sm">{l}<input type="date" className="field !py-1" value={p[k]||""} onChange={e=>E.set(p.id,k,e.target.value)}/></label>)}
+      {[["likes","Likes","bg-sage"],["dislikes","Dislikes","bg-blush"],["notes","Notes","bg-cream"]].map(([k,l,c])=><div key={k} className={"rounded-2xl p-2 "+c}><p className="text-xs">{l}</p><Text area rows="2" value={p[k]} label={l} onChange={v=>E.set(p.id,k,v)} className="text-sm"/></div>)}</article>)}</div>
+  </Page>;
+}
+/* ---------- backup, calendar files, settings ---------- */
+function useFiles(){
+  const{data,photos}=useApp();const[fallback,setFallback]=useState("");
+  const save=async(filename,body,type)=>{setFallback("");try{if(window.claude?.use){const d=await window.claude.use("downloads");if(!d)throw 0;await d.save({filename,data:body})}else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type}));a.download=filename;a.click()}return true}catch(e){setFallback(body);return false}};
+  return{fallback,save,backup:()=>save(`life-planner-backup-${today()}.json`,JSON.stringify({data,photos}),"application/json")};
+}
+const Fallback=({text})=>text?<div className="mt-2"><p className="text-sm text-rose-800">The download didn't go through. Copy this text and keep it safe.</p><textarea readOnly rows="4" className="field w-full" value={text} onFocus={e=>e.target.select()} aria-label="File contents"/></div>:null;
+const icsEsc=s=>String(s).replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/[,;]/g,"\\$&");
+function toICS(items){const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Life Planner//EN"];items.filter(i=>i.date).forEach(i=>{const d=i.date.replace(/-/g,""),tm=x=>x.replace(":","")+"00";L.push("BEGIN:VEVENT","UID:"+i.id+"@lifeplanner","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""));if(i.time){L.push("DTSTART:"+d+"T"+tm(i.time));if(i.end)L.push("DTEND:"+d+"T"+tm(i.end))}else L.push("DTSTART;VALUE=DATE:"+d);L.push("SUMMARY:"+icsEsc(i.title),"END:VEVENT")});L.push("END:VCALENDAR");return L.join("\r\n")}
+function fromICS(text){const out=[],lines=text.replace(/\r?\n[ \t]/g,"").split(/\r?\n/);let e=null;
+  const when=(k,v)=>{const m=v.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d*(Z)?)?/);if(!m)return null;if(m[6]){const d=new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]));return[iso(d),pad(d.getHours())+":"+pad(d.getMinutes())]}return[`${m[1]}-${m[2]}-${m[3]}`,m[4]?m[4]+":"+m[5]:""]};
+  for(const l of lines){if(l==="BEGIN:VEVENT")e={};else if(l==="END:VEVENT"){if(e?.date)out.push({id:e.id||uid(),date:e.date,time:e.time,end:e.end||"",title:e.title||"Untitled",tag:"Personal",done:false});e=null}else if(e){const i=l.indexOf(":"),k=l.slice(0,i).split(";")[0],v=l.slice(i+1);if(k==="DTSTART"){const w=when(k,v);if(w)[e.date,e.time]=w}if(k==="DTEND"){const w=when(k,v);if(w)e.end=w[1]}if(k==="SUMMARY")e.title=v.replace(/\\n/gi," ").replace(/\\([,;\\])/g,"$1");if(k==="UID")e.id=v.replace("@lifeplanner","")}}
+  return out}
+function Restore(){
+  const{restore}=useApp();const[msg,setMsg]=useState("");const[paste,setPaste]=useState("");const[next,setNext]=useState(null);
+  const load=s=>{try{const j=JSON.parse(s),clean={};Object.entries(j.photos||{}).forEach(([k,v])=>{if(typeof v==="string"&&v.startsWith("data:image/"))clean[k]=v});setNext({data:check(j.data),photos:clean});setMsg("")}catch(e){setMsg("That isn't a valid backup. Nothing was changed.")}};
+  return <div className="mt-3">{next?<div className="flex flex-wrap gap-2 items-center"><span className="text-sm">Replace everything with this backup?</span><button className="btn" onClick={()=>{restore(next);setNext(null);setPaste("");setMsg("Backup restored.")}}>Replace</button><button className="ghost" onClick={()=>setNext(null)}>Cancel</button></div>:<><label className="ghost cursor-pointer"><Icon name="Upload" size={16}/>Import backup file<input type="file" accept=".json,application/json" className="sr-only" onChange={e=>{const f=e.target.files[0];e.target.value="";if(f)f.text().then(load)}}/></label><textarea className="field w-full mt-2" rows="3" aria-label="Backup text" placeholder="…or paste backup text here" value={paste} onChange={e=>setPaste(e.target.value)}/><button className="ghost" onClick={()=>load(paste)}>Import pasted text</button></>}<p role="status" className="text-sm mt-1">{msg}</p></div>;
+}
+function Settings(){
+  const{data,up,clearAll}=useApp();const F=useFiles();const[msg,setMsg]=useState("");const[sure,setSure]=useState(false);
+  const csv=()=>"date,type,category,note,amount\n"+data.tx.map(x=>[x.date,x.type,x.category,x.note,x.amount].map(v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(",")).join("\n");
+  const importICS=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const list=fromICS(await f.text()),have=new Set(data.items.map(i=>i.id)),fresh=list.filter(i=>!have.has(i.id));up(d=>{d.items.push(...fresh)});setMsg(`Added ${fresh.length} event(s). Repeating events come in once only.`)};
+  return <Page title="Settings" sub="Accounts, downloads and backups.">
+    <div className="grid lg:grid-cols-2 gap-4 items-start">
+      <section className="card"><Title>Linked accounts</Title><p className="text-sm">Live account linking isn't available in this version. You can move events between this planner and Google, Apple or Outlook Calendar with calendar (.ics) files. It doesn't update by itself.</p>
+        <div className="flex flex-wrap gap-2 mt-3"><button className="ghost" onClick={()=>F.save("life-planner-calendar.ics",toICS(data.items),"text/calendar")}>Export calendar (.ics)</button><label className="ghost cursor-pointer">Import calendar (.ics)<input type="file" accept=".ics,text/calendar" className="sr-only" onChange={importICS}/></label></div><p role="status" className="text-sm mt-1">{msg}</p>
+        <label className="block text-sm mt-4">Spotify Client ID (saved for later, not connected)<input className="field w-full" value={data.config.spotifyClientId||""} onChange={e=>up(d=>{d.config.spotifyClientId=e.target.value})}/></label></section>
+      <section className="card"><Title>Save and back up</Title><p className="text-sm mb-3">Changes save automatically in this browser. A backup file keeps them safe and moves them to another device.</p><button className="btn" onClick={F.backup}><Icon name="Download" size={16}/>Export backup</button><Restore/></section>
+      <section className="card"><Title>Download data</Title><div className="flex flex-wrap gap-2"><button className="ghost" onClick={F.backup}>Everything (.json)</button><button className="ghost" onClick={()=>F.save("money.csv",csv(),"text/csv")}>Money (.csv)</button></div><Fallback text={F.fallback}/></section>
+      <section className="card"><Title>Preferences</Title><label className="block text-sm">Your name<input className="field w-full" value={data.name} onChange={e=>up(d=>{d.name=e.target.value})}/></label><label className="block text-sm mt-2">Currency label<input className="field w-24 block" maxLength="5" value={data.currency} onChange={e=>up(d=>{d.currency=e.target.value})}/></label>
+        <div className="mt-4">{sure?<div className="flex flex-wrap gap-2 items-center"><span className="text-sm">Erase all entries and photos?</span><button className="btn" onClick={()=>{clearAll();setSure(false)}}>Yes, erase</button><button className="ghost" onClick={()=>setSure(false)}>Cancel</button></div>:<button className="ghost" onClick={()=>setSure(true)}>Start blank</button>}</div></section>
+    </div>
+  </Page>;
+}
+
+/* ---------- shell ---------- */
+const NAV=[["home","Home","House",Home],["Productivity"],["plan","Plan","CalendarDays",Plan],["habits","Habits","Flame",Habits],["routines","Routines","Repeat",Routines],["projects","Projects","FolderKanban",Projects],["notes","Notes","StickyNote",Notes],["reset","Reset","RotateCcw",Reset],["Vision"],["year","Your Year","Sparkles",Year],["goals","Goals","Target",Goals],["bucket","Bucket list","Star",Bucket],["Self-care"],["challenges","Challenges","Medal",Challenges],["workouts","Workouts","Dumbbell",Workouts],["meals","Meals","Utensils",Meals],["selflove","Self-love","Heart",SelfLove],["Lifestyle"],["money","Money","Wallet",Money],["library","Library","Library",Library],["learning","Learning","GraduationCap",Learning],["travel","Travel","Plane",Travel],["people","People","Users",People]];
+const PREFS=["prefs","Settings","Settings",Settings];
+const ALIAS={planner:"plan",gallery:"bucket",wellness:"workouts"};
+function App({initial}){
+  const[data,setData]=useState(()=>{const s=read(KEY);if(!s)return seed();try{if(!read(KEY+".v1copy"))write(KEY+".v1copy",s);return check(s)}catch(e){write(KEY+".damaged",s);return seed()}});
+  const[photos,setPhotos]=useState(()=>read(PKEY)||{});
+  const[view,setView]=useState(()=>initial||location.hash.slice(1)||"home");
+  const[menu,setMenu]=useState(false);const[backup,setBackup]=useState(false);const[warn,setWarn]=useState("");const[asking,setAsking]=useState(false);
+  useEffect(()=>{setWarn(write(KEY,data)?"":"Your browser couldn't save. Export a backup now.")},[data]);
+  useEffect(()=>{if(!write(PKEY,photos))setWarn("Storage is full, so the newest photo won't be kept. Remove a photo or two.")},[photos]);
+  useEffect(()=>{window.claude?.hot?.snapshot?.(()=>view);const f=()=>location.hash&&setView(location.hash.slice(1));addEventListener("hashchange",f);return()=>removeEventListener("hashchange",f)},[view]);
+  const up=fn=>setData(d=>{const n=structuredClone(d);fn(n);return n});
+  const setPhoto=(id,v)=>setPhotos(p=>{const n={...p};if(v)n[id]=v;else delete n[id];return n});
+  const drop=(key,id)=>{up(d=>{d[key]=d[key].filter(x=>x.id!==id)});setPhoto(id,null)};
+  const restore=b=>{setData(b.data);setPhotos(b.photos)};
+  const clearAll=()=>{setData(d=>emptied(d));setPhotos({})};
+  const go=v=>{setView(v);setMenu(false);try{history.replaceState(null,"","#"+v)}catch(e){}scrollTo(0,0)};
+  const id=ALIAS[view]||view,current=[...NAV,PREFS].find(n=>n[0]===id&&n.length>1)||NAV[0],View=current[3];
+  const link=([k,l,i])=><button key={k} aria-current={current[0]===k?"page":undefined} onClick={()=>go(k)} className={"flex items-center gap-3 rounded-xl px-3 py-1.5 text-sm text-left w-full "+(current[0]===k?"bg-blush text-espresso font-bold":"hover:bg-white/10")}><Icon name={i} size={16}/>{l}</button>;
+  return <Ctx.Provider value={{data,up,drop,photos,setPhoto,restore,clearAll}}><div className="min-h-screen font-sans">
+    <div className="md:hidden sticky top-0 z-20 bg-espresso text-cream flex items-center gap-3 px-4 py-3"><button aria-label="Open menu" aria-expanded={menu} onClick={()=>setMenu(true)}><Icon name="Menu" size={22}/></button><span className="font-display">{current[1]}</span></div>
+    {menu&&<div className="md:hidden fixed inset-0 z-20 bg-black/40" onClick={()=>setMenu(false)}/>}
+    <aside className={"fixed inset-y-0 left-0 z-30 w-60 bg-espresso text-cream p-3 flex-col md:flex "+(menu?"flex":"hidden")}>
+      <div className="font-display text-xl px-3 py-2">✿ My Life Planner</div>
+      <nav aria-label="Sections" className="flex-1 overflow-y-auto min-h-0">{NAV.map(n=>n.length===1?<h2 key={n[0]} className="text-[11px] uppercase tracking-widest text-white/60 px-3 mt-3 mb-1">{n[0]}</h2>:link(n))}</nav>
+      <div className="border-t border-white/15 pt-2 mt-2">{link(PREFS)}<p className="text-xs text-white/60 px-3 mt-1">Saved in this browser only.</p></div></aside>
+    <main className="md:ml-60 p-4 md:p-6"><div className="max-w-[1500px] mx-auto">
+      {warn&&<p role="alert" className="rounded-2xl bg-rose-100 text-rose-900 p-3 mb-4 text-sm">{warn}</p>}
+      {data.sample&&current[0]==="home"&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-butter px-4 py-2 mb-4 text-sm"><span>Some of this is sample data. Edit anything, or start blank.</span>{asking?<span className="flex gap-2"><button className="btn !py-1" onClick={()=>{clearAll();setAsking(false)}}>Yes, erase everything here</button><button className="ghost" onClick={()=>setAsking(false)}>Cancel</button></span>:<button className="ghost" onClick={()=>setAsking(true)}>Start blank</button>}</div>}
+      <View key={current[0]} go={go} openBackup={()=>setBackup(true)}/></div></main>
+    {backup&&<BackupModal onClose={()=>setBackup(false)}/>}
+  </div></Ctx.Provider>;
+}
+function BackupModal({onClose}){const F=useFiles();return <Modal title="Export / Import JSON" onClose={onClose}><button className="btn" onClick={F.backup}>Export backup</button><Fallback text={F.fallback}/><Restore/></Modal>}
+const boot=v=>ReactDOM.createRoot(document.getElementById("root")).render(<App initial={v}/>);
+const hot=window.claude?.hot;
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+</script>
+</body>
+</html>
